@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kirayu's Room</title>
+<style>
+  body { margin: 0; height: 100vh; display: grid; place-items: center; background: #07060b; overflow: hidden; }
+  main { position: relative; width: min(100vw, 100vh * 836 / 470); aspect-ratio: 836 / 470; overflow: hidden; }
+  /* camera: follows the cursor */
+  #cam { position: absolute; inset: 0; will-change: transform; }
+  /* lens: vignette and moving film grain over the picture, under the buttons */
+  #lens, #grain { position: absolute; inset: 0; pointer-events: none; }
+  #lens { background: radial-gradient(ellipse at 50% 46%, transparent 55%, rgba(8,4,14,.42) 100%); }
+  #grain { inset: -64px; opacity: .07; mix-blend-mode: overlay; animation: grain .5s steps(4) infinite; }
+  @keyframes grain { 0% { transform: translate(0, 0); } 25% { transform: translate(-23px, 11px); } 50% { transform: translate(17px, -29px); }
+                     75% { transform: translate(-9px, -17px); } 100% { transform: translate(0, 0); } }
+  @media (prefers-reduced-motion: reduce) { #grain { animation: none; } }
+  main { touch-action: none; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
+  button { font: bold 14px monospace; color: #f1e6d2; background: #14101cd0; border: 2px solid #f1e6d2;
+           padding: 8px 12px; cursor: pointer; }
+  /* invisible hit areas over the two halves of the wall switch */
+  .switch { position: absolute; left: 0; width: 2.5%; height: 3%; padding: 0; border: 0; background: transparent; outline: none; }
+  #sw-left { top: 38.4%; }
+  #sw-right { top: 41.4%; }
+  #mood { position: absolute; right: 12px; bottom: 12px; }
+  #help { position: absolute; left: 12px; bottom: 12px; margin: 0; font: 12px monospace; color: #f1e6d2; background: #14101c99;
+          padding: 5px 8px; pointer-events: none; }
+  /* invisible grab area over the blind's pull chain and handle */
+  #cord { position: absolute; left: 15%; top: 20%; width: 4.6%; height: 24%; cursor: grab; touch-action: none; }
+  #cord.dragging { cursor: grabbing; }
+  #cord:focus, #cord:focus-visible { outline: none; }       /* keyboard focus brightens the handle instead */
+</style>
+<main>
+  <div id="cam">
+  <canvas width="836" height="470" role="img" aria-label="Pixel art bedroom: zebra blind on the left wall with the city outside, a black corner desk with a monitor, PC and BMO figure, a blue gaming chair, a clothes rack, a bunk bed, viewed by a camera that follows your cursor"></canvas>
+  <div id="cord" role="slider" tabindex="0" aria-label="Blind pull chain: drag down to close and raise the blind, up to lower it"
+       aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-valuetext="Lowered, rays coming in"></div>
+  <button class="switch" id="sw-left" type="button" aria-label="Left ceiling light" aria-pressed="false"></button>
+  <button class="switch" id="sw-right" type="button" aria-label="Right ceiling light" aria-pressed="false"></button>
+  </div>
+  <div id="lens"></div>
+  <div id="grain"></div>
+  <button id="mood" type="button">NIGHT</button>
+  <p id="help">Move your cursor to look around</p>
+</main>
+<script src="out/blind.js"></script>
+<script>
+  const W = 836, H = 470;
+  const main = document.querySelector("main"), mood = document.querySelector("#mood"), cord = document.querySelector("#cord");
+  const g = document.querySelector("canvas").getContext("2d");
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const ease = (t) => t * t * (3 - 2 * t);
+  const frac = (v) => v - Math.floor(v);
+
+  // ---- the zebra blind (half-size room pixels, see render.py) ----------------------------------------------------
+  // Fabric between the casing and the bottom rail; both edges run toward the room's vanishing point.
+  const fabricTop = (x) => 53 + (x - 27.5) * 0.371;       // tucked right under the casing, no sky gap
+  const fabricBottom = (x) => 229.5 + (x - 24) * -0.0769;
+  const BANDS = 9;                 // solid + sheer pairs down the blind
+  // The fabric is a loop: a front and a back layer, each half solid and half sheer. Pulling the chain winds it, so the
+  // front layer slides one way and the back layer the other while the bottom rail rises or drops.
+  // One number for the chain: wind 0 = down with the sheer bands lined up (rays), 0.5 = bands shut (blocked),
+  // 2 = rolled up into the casing. Pulling the chain down winds it; pulling it up unwinds.
+  // travel: how far the layers have slid (whole number = sheer bands lined up; .5 = blocked).
+  // drop: 1 = blind all the way down, 0 = rolled up.
+  const MAX_WIND = 2;
+  let wind = 0, travel = 0, drop = 1, windGoal = 0;
+  function setWind(w) {
+    wind = Math.min(MAX_WIND, Math.max(0, w));
+    travel = wind;
+    drop = wind <= 0.5 ? 1 : Math.max(0, 1 - (wind - 0.5) / 1.5);
+  }
+  const RAIL = 6;                  // bottom rail thickness
+
+  function drawBlind(ctx, veil, colours) {
+    const front = `rgb(${colours.front})`, back = `rgb(${colours.back})`;
+    const shiftFront = travel / 2, shiftBack = -travel / 2;
+    for (let x = 24; x < 138; x++) {                         // bottom rail, as wide as the casing; rolled up it sits under it
+      const top = fabricTop(x), rail = top + (fabricBottom(x) - top) * drop;
+      ctx.fillStyle = `rgb(${colours.rail})`; ctx.fillRect(x, rail, 1, RAIL);
+      ctx.fillStyle = `rgb(${colours.edge})`; ctx.fillRect(x, rail, 1, 1); ctx.fillRect(x, rail + RAIL - 1, 1, 1);
+    }
+    for (let x = 25; x < 135; x++) {
+      const top = fabricTop(x), height = fabricBottom(x) - top;
+      const bottom = top + height * drop;                    // the rail end of the fabric
+      if (bottom - top < 0.5) continue;
+      let runStart = Math.ceil(top), runKind = null;           // starts just under the casing
+      const flush = (end) => {
+        if (runKind === null || end <= runStart) return;
+        if (runKind === "sheer") ctx.drawImage(veil, x, runStart, 1, end - runStart, x, runStart, 1, end - runStart);
+        else { ctx.fillStyle = runKind === "front" ? front : back; ctx.fillRect(x, runStart, 1, end - runStart); }
+      };
+      for (let y = Math.ceil(top); y < Math.floor(bottom); y++) {
+        const v = (bottom - y - 0.5) / height * BANDS;       // counted up from the rail: the bands ride with it
+        // solid bands are a touch over half a band, so shut they overlap and no sheer pixel peeks through
+        const kind = frac(v + shiftFront + 0.03) < 0.56 ? "front" : frac(v + shiftBack + 0.03) < 0.56 ? "back" : "sheer";
+        if (kind !== runKind) { flush(y); runStart = y; runKind = kind; }
+      }
+      flush(Math.floor(bottom));
+    }
+  }
+
+  // ---- rays on the floor and back wall: stripes in perspective, as wide as the gap between the bands ------------
+  const FLOOR = [[125, 345], [350, 345], [665, 470.5], [260, 470.5]];
+  const WALL = [[435, 125], [532.5, 170], [532.5, 320], [435, 280]];
+  function squareTo(q) {            // projective map from the unit square to the quad q
+    const [[x0, y0], [x1, y1], [x2, y2], [x3, y3]] = q;
+    const dx1 = x1 - x2, dx2 = x3 - x2, dy1 = y1 - y2, dy2 = y3 - y2, sx = x0 - x1 + x2 - x3, sy = y0 - y1 + y2 - y3;
+    const den = dx1 * dy2 - dx2 * dy1, gg = (sx * dy2 - dx2 * sy) / den, h = (dx1 * sy - sx * dy1) / den;
+    const a = x1 - x0 + gg * x1, b = x3 - x0 + h * x3, d = y1 - y0 + gg * y1, e = y3 - y0 + h * y3;
+    return (u, v) => { const w = gg * u + h * v + 1; return [(a * u + b * v + x0) / w, (d * u + e * v + y0) / w]; };
+  }
+  const QUADS = [squareTo(FLOOR), squareTo(WALL)];
+  function rayPath(ctx, half) {      // half: half-width of each lit stripe (0.5 = the whole patch)
+    ctx.beginPath();
+    for (const map of QUADS) {
+      for (let k = 0; k < 6; k++) {
+        const v0 = (k + 0.5 - half) / 6, v1 = (k + 0.5 + half) / 6;
+        [map(0, v0), map(1, v0), map(1, v1), map(0, v1)].forEach(([px, py], i) => (i ? ctx.lineTo(px, py) : ctx.moveTo(px, py)));
+        ctx.closePath();
+      }
+    }
+  }
+
+  // ---- scene -------------------------------------------------------------------------------------------------------
+  const load = (src) => new Promise((ok) => { const im = new Image(); im.onload = () => ok(im); im.src = src; });
+  const layers = {};
+  const offscreen = {};
+  const WINDOW = [[25, 52], [135, 94], [138, 226], [138, 232], [25, 241], [19, 240], [19, 231]];
+  const aligned = () => 1 - 2 * Math.abs(travel - Math.round(travel));     // 1 = sheer bands lined up
+  const rayWidth = () => lerp(0.5, 0.275 * aligned(), drop);              // rolled up: the whole patch is lit
+  const openness = () => rayWidth() / 0.5;
+
+  function scene(which) {
+    const L = layers[which];
+    const c = offscreen[which] || (offscreen[which] = Object.assign(document.createElement("canvas"), { width: W, height: H }));
+    const x = c.getContext("2d");
+    x.drawImage(L.dark, 0, 0);
+    if (rayWidth() > 0.005) { x.save(); rayPath(x, rayWidth()); x.clip(); x.drawImage(L.lit, 0, 0); x.restore(); }
+    x.save(); x.beginPath();                                 // the window behind the blind: clear view
+    WINDOW.forEach(([px, py], i) => (i ? x.lineTo(px, py) : x.moveTo(px, py)));
+    x.closePath(); x.clip(); x.drawImage(L.open, 0, 0); x.restore();
+    drawBlind(x, L.veil, BLIND_COLOURS[which]);
+    x.drawImage(L.front, 0, 0);                              // furniture stays in front of the blind
+    return c;
+  }
+
+  // ---- ceiling lamps and the wall switch (top half: left lamp, bottom half: right lamp) -----------------------------
+  const lamps = ["left", "right"].map((side, i) => ({ side, x: [270, 665][i], y: 40, on: false, level: 0, dot: [188, 198][i],
+                                                     button: document.querySelector(`#sw-${side}`), image: null }));
+  function drawLamps() {
+    for (const l of lamps) {                                  // light first, added on top of the room
+      if (l.level < 0.01 || !l.image) continue;
+      g.save(); g.globalCompositeOperation = "lighter"; g.globalAlpha = l.level * lerp(0.5, 1, night);
+      g.drawImage(l.image, 0, 0); g.restore();
+    }
+    for (const l of lamps) {                                  // then the fixtures: a flush round ceiling light
+      const disc = (rx, ry, dy, colour) => {
+        g.fillStyle = colour;
+        for (let row = -ry; row <= ry; row++) {
+          const half = Math.round(rx * Math.sqrt(1 - (row / (ry + 0.5)) ** 2));
+          g.fillRect(l.x - half, l.y + dy + row, half * 2, 1);
+        }
+      };
+      const off = night > 0.5 ? ["#171523", "#3a3a52", "#55566e"] : ["#33262c", "#8d7c7c", "#b9aaa4"];
+      disc(25, 6, 0, off[0]);
+      disc(23, 5, 0, off[1]);
+      disc(18, 3, 1, off[2]);
+      if (l.level > 0.01) {
+        g.save(); g.globalAlpha = l.level;
+        disc(23, 5, 0, "#ffd98a"); disc(18, 3, 1, "#fff6d8");
+        g.globalCompositeOperation = "lighter";
+        g.translate(l.x, l.y + 2); g.scale(1, 0.55);          // an oval glow that fades out fully, no hard edge
+        const glow = g.createRadialGradient(0, 0, 4, 0, 0, 72);
+        glow.addColorStop(0, "rgba(255,214,140,.55)"); glow.addColorStop(0.45, "rgba(255,214,140,.2)");
+        glow.addColorStop(1, "rgba(255,214,140,0)");
+        g.fillStyle = glow; g.fillRect(-72, -72, 144, 144); g.restore();
+      }
+      if (l.button.matches(":focus-visible")) { g.fillStyle = "#ffffff"; g.fillRect(12, l.dot, 2, 2); }   // keyboard only
+    }
+  }
+  function toggle(l) {
+    l.on = !l.on;
+    if (reduced) l.level = l.on ? 1 : 0;
+    l.button.setAttribute("aria-pressed", String(l.on)); kick();
+  }
+  for (const l of lamps) {
+    l.button.addEventListener("pointerdown", (e) => { e.preventDefault(); toggle(l); });   // mouse and touch
+    l.button.addEventListener("click", (e) => { if (e.detail === 0) toggle(l); });          // keyboard
+    l.button.addEventListener("focus", () => kick());
+    l.button.addEventListener("blur", () => kick());
+  }
+
+  // ---- animation ---------------------------------------------------------------------------------------------------
+  let night = 0, nightTo = 0, nightStart = -1, nightFrom = 0;
+  let keyboard = false;             // the chain was reached with the keyboard
+  let tug = -1;                     // time the handle was let go (it swings back)
+  let hand = 0, handAtRelease = 0;  // how far the handle is pulled from its resting place (half-size px)
+  let dragging = false, dragY = 0, dragStartHand = 0;
+  const motes = Array.from({ length: 70 }, () => ({ u: Math.random(), v: Math.random(), s: Math.random() }));
+
+  function drawCord(t) {
+    if (!dragging && tug >= 0) hand = handAtRelease * Math.exp(-(t - tug) * 7);          // springs back when let go
+    const sway = dragging || tug < 0 ? 0 : Math.sin((t - tug) * 9) * Math.exp(-(t - tug) * 2.5) * 1.6;
+    const top = 98, bottom = 168 + hand, beads = (wind * 40) % 2;                         // the beads run with the chain
+    for (let y = top + beads; y < bottom; y += 2) {
+      const px = Math.round(141 + sway * (y - top) / (bottom - top));
+      g.fillStyle = night > 0.5 ? "#2b2a3c" : "#4a4250";
+      g.fillRect(px, Math.round(y), 1, 1);
+    }
+    const px = Math.round(141 + sway);
+    g.fillStyle = "#1d1822"; g.fillRect(px - 1, bottom, 3, 5);
+    g.fillStyle = night > 0.5 ? "#4a4866" : "#8a7c84"; g.fillRect(px - 1, bottom, 1, 4);
+    if (keyboard) { g.fillStyle = "#ffe9b0"; g.fillRect(px - 1, bottom, 3, 5); }
+  }
+
+  function frame(ms) {
+    const t = ms / 1000;
+    const winding = Math.abs(windGoal - wind) > 0.0005;
+    if (winding) setWind(reduced ? windGoal : lerp(wind, windGoal, 0.22));        // the chain follows the hand smoothly
+    if (nightStart >= 0) {
+      const k = Math.min(1, (t - nightStart) / 1.6);
+      night = lerp(nightFrom, nightTo, ease(k));
+      if (k === 1) nightStart = -1;
+    }
+    g.globalAlpha = 1;
+    g.drawImage(scene("day"), 0, 0);
+    if (night > 0) { g.globalAlpha = night; g.drawImage(scene("night"), 0, 0); g.globalAlpha = 1; }
+    let switching = false;
+    for (const l of lamps) {
+      const goal = l.on ? 1 : 0;
+      if (Math.abs(goal - l.level) > 0.01) { l.level = lerp(l.level, goal, 0.25); switching = true; } else l.level = goal;
+    }
+    drawLamps();
+
+    if (night > 0) {                                          // the monitor flickers over the desk
+      const f = night * (0.05 + 0.03 * Math.sin(t * 9) * Math.sin(t * 2.3));
+      const glow = g.createRadialGradient(95, 232, 4, 95, 232, 95);
+      glow.addColorStop(0, `rgba(150,110,255,${f * 2})`); glow.addColorStop(1, "rgba(150,110,255,0)");
+      g.save(); g.globalCompositeOperation = "screen"; g.fillStyle = glow; g.fillRect(0, 130, 200, 210); g.restore();
+    }
+    g.save();                                                 // soft bloom on the bright parts
+    g.globalCompositeOperation = "screen"; g.globalAlpha = 0.13; g.filter = "blur(5px) brightness(0.9) contrast(1.35)";
+    g.drawImage(g.canvas, 0, 0); g.restore();
+    const panning = follow();
+
+    for (const m of motes) {                                 // dust only floats in the rays
+      const u = (m.u + t * (0.006 + m.s * 0.01)) % 1;
+      const top = lerp(65, 665, u), bottom = lerp(230, 470, u);
+      const y = lerp(top, bottom, m.v) + Math.sin(t * 0.7 + m.s * 9) * 4;
+      const x = lerp(lerp(30, 260, m.v), lerp(665, 260, m.v), u);
+      const a = Math.sin(u * Math.PI) * lerp(0.6, 0.18, night) * openness() * 0.7 * (0.6 + 0.4 * Math.sin(t * 2 + m.s * 20));
+      g.fillStyle = night > 0.5 ? `rgba(150,190,255,${a})` : `rgba(255,232,180,${a})`;
+      g.fillRect(Math.round(x), Math.round(y), 1, 1);
+    }
+    drawCord(t);
+    if (!reduced || switching || panning || dragging || winding || nightStart >= 0 || (tug >= 0 && t - tug < 2)) requestAnimationFrame(frame);
+    else running = false;
+  }
+  let running = false;
+  const cam = document.querySelector("#cam"), view = { x: 0, y: 0 };
+  const ZOOM = 1.3, PAN = (ZOOM - 1) / 2 * 100;              // how far it can pan without showing an edge, in %
+  const aim = { x: 0, y: 0 };                                 // where the cursor is pointing the camera
+  function follow() {
+    const dx = aim.x - view.x, dy = aim.y - view.y, ease_ = reduced ? 1 : 0.08;
+    view.x += dx * ease_; view.y += dy * ease_;
+    cam.style.transform = `translate(${view.x}%, ${view.y}%) scale(${ZOOM})`;
+    return Math.abs(dx) + Math.abs(dy) > 0.01;                // still gliding
+  }
+  function point(e) {                                         // cursor at the left edge shows the left side of the room
+    if (dragging) { aim.x = view.x; aim.y = view.y; return; } // freeze while the blind chain is being pulled
+    const r = main.getBoundingClientRect();
+    const u = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), v = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height));
+    // the outer tenth already reaches the end, so edges are easy to get to
+    const reach = (n) => Math.min(1, Math.max(-1, (n - 0.5) / 0.4));
+    aim.x = -reach(u) * PAN; aim.y = -reach(v) * PAN;
+    kick();
+  }
+  main.addEventListener("pointermove", point);
+  main.addEventListener("pointerdown", point);                // touch: tap or drag
+  const kick = () => { if (!running) { running = true; requestAnimationFrame(frame); } };
+
+  // ---- pulling the chain: drag the handle down to wind the blind, up to unwind it --------------------------------
+  const PX_PER_WIND = 70;           // half-size px of chain pulled per unit of wind
+  const toCanvas = (cssPx) => cssPx * W / main.clientWidth;
+  function describe() {
+    cord.setAttribute("aria-valuenow", String(Math.round(windGoal / MAX_WIND * 100)));
+    cord.setAttribute("aria-valuetext", windGoal < 0.15 ? "Lowered, rays coming in" : windGoal <= 0.55 ? "Lowered, light blocked"
+      : windGoal >= MAX_WIND - 0.05 ? "Rolled up" : "Rolling");
+  }
+  cord.addEventListener("keyup", (e) => { if (e.key === "Tab") { keyboard = true; kick(); } });
+  cord.addEventListener("blur", () => { keyboard = false; kick(); });
+  cord.addEventListener("pointerdown", (e) => {
+    keyboard = false; e.preventDefault();                     // no focus box when using the mouse
+    dragging = true; dragY = e.clientY; dragStartHand = hand;
+    cord.setPointerCapture(e.pointerId); cord.classList.add("dragging"); kick();
+  });
+  cord.addEventListener("pointermove", (e) => {
+    if (!dragging) return;
+    const dy = toCanvas(e.clientY - dragY);
+    dragY = e.clientY;
+    const goal = Math.min(MAX_WIND, Math.max(0, windGoal + dy / PX_PER_WIND));
+    // at the ends the chain locks: the handle only moves as far as the chain really moved
+    hand = Math.min(40, Math.max(-25, hand + (goal - windGoal) * PX_PER_WIND));
+    windGoal = goal;
+    describe(); kick();
+  });
+  const release = () => {
+    if (!dragging) return;
+    dragging = false; cord.classList.remove("dragging");
+    tug = performance.now() / 1000; handAtRelease = hand; kick();
+  };
+  cord.addEventListener("pointerup", release);
+  cord.addEventListener("pointercancel", release);
+  cord.addEventListener("keydown", (e) => {                   // keyboard: arrows pull a little, Home/End all the way
+    const step = { ArrowDown: 0.1, ArrowRight: 0.1, PageDown: 0.5, ArrowUp: -0.1, ArrowLeft: -0.1, PageUp: -0.5 }[e.key];
+    if (step !== undefined) windGoal = Math.min(MAX_WIND, Math.max(0, windGoal + step));
+    else if (e.key === "Home") windGoal = 0;
+    else if (e.key === "End") windGoal = MAX_WIND;
+    else return;
+    keyboard = true; e.preventDefault(); tug = performance.now() / 1000; handAtRelease = step > 0 ? 8 : -6; describe(); kick();
+  });
+  mood.onclick = () => {
+    nightFrom = night; nightTo = nightTo ? 0 : 1; nightStart = performance.now() / 1000;
+    if (reduced) nightStart -= 10;
+    mood.textContent = nightTo ? "DAY" : "NIGHT";
+    kick();
+  };
+
+  {                                                           // film grain tile
+    const c = Object.assign(document.createElement("canvas"), { width: 128, height: 128 }), x = c.getContext("2d");
+    const d = x.createImageData(128, 128);
+    for (let i = 0; i < d.data.length; i += 4) { d.data[i] = d.data[i + 1] = d.data[i + 2] = Math.random() * 255; d.data[i + 3] = 255; }
+    x.putImageData(d, 0, 0);
+    document.querySelector("#grain").style.backgroundImage = `url(${c.toDataURL()})`;
+  }
+  for (const l of lamps) load(`out/lamp_${l.side}.png`).then((im) => { l.image = im; kick(); });
+  Promise.all(["day", "night"].flatMap((m) => ["dark", "open", "lit", "veil", "front"].map((n) => load(`out/${m}_${n}.png`).then((im) => {
+    (layers[m] ||= {})[n] = im;
+  })))).then(() => {
+    if (location.hash.includes("night")) { night = nightTo = 1; mood.textContent = "DAY"; }
+    if (location.hash.includes("closed")) { windGoal = 0.5; setWind(0.5); describe(); }
+    kick();
+  });
+</script>
+</html>

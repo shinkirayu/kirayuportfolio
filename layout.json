@@ -1,0 +1,71 @@
+{
+  "_help": "Furniture is removed until the empty room is approved. Pieces are drawn in this order, back to front: {\"file\": \"name.png\" (in parts/), \"x\": left, \"y\": top}, in room pixels (1672 x 941). Optional \"hidden\" / \"flip\". Then run compose.py and render.py.",
+  "pieces": [
+    {
+      "name": "desk",
+      "file": "desk.png",
+      "x": 39,
+      "y": 520
+    },
+    {
+      "name": "pc",
+      "file": "pc.png",
+      "x": 244,
+      "y": 420
+    },
+    {
+      "name": "monitor_display",
+      "file": "monitor_display.png",
+      "x": 110,
+      "y": 416
+    },
+    {
+      "name": "desk_microphone",
+      "file": "desk_microphone_green.png",
+      "x": 281,
+      "y": 471
+    },
+    {
+      "name": "keyboard",
+      "file": "keyboard.png",
+      "x": 160,
+      "y": 536
+    },
+    {
+      "name": "mouse",
+      "file": "mouse.png",
+      "x": 289,
+      "y": 526
+    },
+    {
+      "name": "bmo",
+      "file": "bmo.png",
+      "x": 55,
+      "y": 493
+    },
+    {
+      "name": "rack",
+      "file": "rack.png",
+      "x": 458,
+      "y": 275
+    },
+    {
+      "name": "shelf",
+      "file": "shelf.png",
+      "x": 690,
+      "y": 355
+    },
+    {
+      "name": "chair",
+      "file": "chair_large.png",
+      "x": 268,
+      "y": 432
+    },
+    {
+      "name": "bed",
+      "file": "bed.png",
+      "x": 1116,
+      "y": 328
+    }
+  ]
+}

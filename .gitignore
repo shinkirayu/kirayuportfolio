@@ -1,0 +1,10 @@
+__pycache__/
+parts/source/
+v2/
+v3/
+v4/
+v1/*
+!v1/room.png
+ref.png
+room_rack*.png
+.env
