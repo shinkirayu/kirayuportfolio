@@ -259,7 +259,7 @@
     if (!reduced || switching || panning || dragging || winding || nightStart >= 0 || (tug >= 0 && t - tug < 2)) requestAnimationFrame(frame);
     else running = false;
   }
-  let running = false;
+  let running = false, ready = false;
   const cam = document.querySelector("#cam"), view = { x: 0, y: 0 };
   const ZOOM = 1.3, PAN = (ZOOM - 1) / 2 * 100;              // how far it can pan without showing an edge, in %
   const aim = { x: 0, y: 0 };                                 // where the cursor is pointing the camera
@@ -280,7 +280,8 @@
   }
   main.addEventListener("pointermove", point);
   main.addEventListener("pointerdown", point);                // touch: tap or drag
-  const kick = () => { if (!running) { running = true; requestAnimationFrame(frame); } };
+  // nothing draws until every room layer has arrived (slow networks), or the loop would stop on an error
+  const kick = () => { if (ready && !running) { running = true; requestAnimationFrame(frame); } };
 
   // ---- pulling the chain: drag the handle down to wind the blind, up to unwind it --------------------------------
   const PX_PER_WIND = 70;           // half-size px of chain pulled per unit of wind
@@ -342,6 +343,7 @@
   })))).then(() => {
     if (location.hash.includes("night")) { night = nightTo = 1; mood.textContent = "DAY"; }
     if (location.hash.includes("closed")) { windGoal = 0.5; setWind(0.5); describe(); }
+    ready = true;
     kick();
   });
 </script>
