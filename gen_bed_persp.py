@@ -90,18 +90,16 @@ def paint(photos):
     rack = Image.open("parts/rack.png").convert("RGBA")
     style = Image.new("RGBA", (rack.width + 40, rack.height + 40), MAGENTA + (255,))
     style.alpha_composite(rack, (20, 20))
-    prompt = ("Image 1 is an exact 3D geometry guide of my bunk bed on a magenta background, already in the correct camera "
-              "perspective for the game room. Paint the finished game sprite directly over it, keeping the same canvas framing: "
-              "every tube, mattress edge, rail and rung stays at the same pixel position, angle and size - do not move, rotate, "
-              "rescale or flatten it; keep the depth (the mattress tops and the end frames recede toward the upper left). "
-              "Images 2 and 3 are real photos of the bed: copy its look - round matte-black tubes with smooth bends, each end a "
-              "rounded loop above the top mattress, then the tube curving out toward the viewer to the deeper lower bunk and down "
-              "to the floor; short ladder rungs at each end; a guard rail on the top bunk; thick padded mid-grey mattresses on flat "
-              "black steel side rails. The tubes are THICK like in the photos - keep the full tube thickness of the guide, do not "
-              "thin them. Style: match "
-              "image 4 (a clothes rack from the same game): crisp pixel art, visible square pixels, hard dark outlines, flat 2-3 "
-              "tone colour blocks, no blur. Everything else stays one flat solid pure magenta (#FF00FF): no wall, no floor, no "
-              "shadow, no text.")
+    prompt = ("Image 1 is an exact geometry guide of my bunk bed on a magenta background, drawn in the game room's camera. "
+              "Paint the finished sprite DIRECTLY OVER IT: every tube, mattress, rail and rung keeps exactly the same pixel "
+              "position, size and direction as in image 1. The bed stands square to the back wall: the long front edges of both "
+              "mattresses and both steel rails are PERFECTLY HORIZONTAL, the posts are perfectly vertical, and only the short "
+              "depth edges slant up toward the upper LEFT, exactly as in image 1. Do not turn, rotate, mirror or re-angle the bed. "
+              "Image 2 is a real photo of the bed from the front: copy only its look - thick round matte-black tubes, a rounded "
+              "loop above the top bunk at each end, the tube curving out to the deeper lower bunk, ladder rungs, guard rail, "
+              "thick grey mattresses on flat black steel rails. Keep the tubes as thick as in the guide. Style: image 3 (a clothes "
+              "rack from the same game): crisp pixel art, square pixels, hard dark outlines, flat 2-3 tone colours, no blur. "
+              "Everything else stays flat solid pure magenta (#FF00FF): no wall, no floor, no shadow, no text.")
     refs = [(Image.open("parts/source/bed_guide.png"), 1400)] + [(Image.open(p), 900) for p in photos] + [(style, 800)]
     body = {"model": "google/gemini-3-pro-image", "modalities": ["image", "text"],
             "image_config": {"aspect_ratio": "4:3", "image_size": "2K"},
