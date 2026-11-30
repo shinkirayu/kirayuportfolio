@@ -273,6 +273,10 @@
         }
       };
       const off = night > 0.5 ? ["#171523", "#3a3a52", "#55566e"] : ["#33262c", "#8d7c7c", "#b9aaa4"];
+      // the ceiling mount: a round base plate on the ceiling and a short stem down to the light
+      const mount = night > 0.5 ? ["#141320", "#2c2b40"] : ["#3a2c31", "#a89590"];
+      disc(9, 2, -10, mount[0]); disc(8, 1, -10, mount[1]);
+      g.fillStyle = mount[0]; g.fillRect(l.x - 2, l.y - 10, 4, 6); g.fillStyle = mount[1]; g.fillRect(l.x - 1, l.y - 10, 2, 6);
       disc(25, 6, 0, off[0]);
       disc(23, 5, 0, off[1]);
       disc(18, 3, 1, off[2]);
