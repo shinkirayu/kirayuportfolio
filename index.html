@@ -148,6 +148,13 @@
     }
   }
 
+  const sunLayer = Object.assign(document.createElement("canvas"), { width: W, height: H });
+  function softMask(ctx, path, blur) {  // fill a path, blurred, as an alpha mask on ctx (cleared first)
+    ctx.globalCompositeOperation = "source-over"; ctx.filter = "none"; ctx.globalAlpha = 1;
+    ctx.clearRect(0, 0, W, H);
+    ctx.filter = `blur(${blur}px)`; ctx.fillStyle = "#fff"; path(ctx); ctx.fill(); ctx.filter = "none";
+  }
+
   function scene(which) {
     const L = layers[which];
     const c = offscreen[which] || (offscreen[which] = Object.assign(document.createElement("canvas"), { width: W, height: H }));
@@ -155,10 +162,11 @@
     x.drawImage(L.dark, 0, 0);
     if (rayWidth() > 0.005) {                                // sunlight, minus the shadows the desk and chair cast
       const r = rays.getContext("2d");
-      r.globalCompositeOperation = "source-over"; r.clearRect(0, 0, W, H);
-      r.save(); rayPath(r, rayWidth()); r.clip(); r.drawImage(L.lit, 0, 0); r.restore();
-      r.globalCompositeOperation = "destination-out";
+      softMask(r, (m) => rayPath(m, rayWidth()), 3);           // soft-edged stripes, not hard lines
+      r.globalCompositeOperation = "source-in"; r.drawImage(L.lit, 0, 0);
+      r.globalCompositeOperation = "destination-out"; r.filter = "blur(4px)"; r.globalAlpha = 0.85;
       for (const m of shadowMasks) if (m.complete) for (let k = 0; k <= 70; k += 5) r.drawImage(m, k, k * 0.55);
+      r.filter = "none"; r.globalAlpha = 1;
       x.drawImage(rays, 0, 0);
     }
     x.save(); x.beginPath();                                 // the window behind the blind: clear view
@@ -167,8 +175,11 @@
     drawBlind(x, L.veil, BLIND_COLOURS[which]);
     x.drawImage(L.front, 0, 0);                              // furniture stays in front of the blind
     if (rayWidth() > 0.005) {                                // the same light landing on rack, chair and monitor top
-      x.save(); sunPath(x, rayWidth() * 2); x.clip(); x.globalCompositeOperation = "lighter";
-      x.globalAlpha = Math.min(1, rayWidth() * 2.4); x.drawImage(L.sun, 0, 0); x.restore();
+      const s = sunLayer.getContext("2d");
+      softMask(s, (m) => sunPath(m, rayWidth() * 2), 3);
+      s.globalCompositeOperation = "source-in"; s.drawImage(L.sun, 0, 0); s.globalCompositeOperation = "source-over";
+      x.save(); x.globalCompositeOperation = "lighter"; x.globalAlpha = Math.min(1, rayWidth() * 2.4);
+      x.drawImage(sunLayer, 0, 0); x.restore();
     }
     return c;
   }

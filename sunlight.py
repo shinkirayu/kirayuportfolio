@@ -54,7 +54,7 @@ def floor_shadow(masks, lamp_x=None):
             col = ys[xs == x]
             if col.max() > base - 14:
                 contact[col.max() - 1:col.max() + 4, x] = 1
-        on_floor = np.maximum(on_floor, gaussian_filter(contact, 2) * 1.4)
+        on_floor = np.maximum(on_floor, gaussian_filter(contact, 2.5) * 1.1)
     everything = np.clip(sum(masks.values()), 0, 1)
     if lamp_x is None:
         wall = shift(everything, (SHADOW_WALL[1], SHADOW_WALL[0]), order=1)
@@ -66,7 +66,7 @@ def floor_shadow(masks, lamp_x=None):
                 dx = float(np.clip(((xs.min() + xs.max()) / 2 - lamp_x) * 0.05, -18, 18))
                 wall = np.maximum(wall, shift(m, (9, dx), order=1))
     wall = wall * (~floor)
-    shade = gaussian_filter(np.clip(on_floor, 0, 1) * floor, 1.6) + gaussian_filter(wall, 3) * 0.55
+    shade = gaussian_filter(np.clip(on_floor, 0, 1) * floor, 4) * 0.8 + gaussian_filter(wall, 6) * 0.3   # soft, like real shadows
     return np.clip(shade, 0, 1) * (1 - np.clip(everything, 0, 1))
 
 
@@ -89,6 +89,10 @@ def sun_on(masks, img, colour, order):
         if name == "monitor_display":                                         # only the top edge of the screen
             top = np.nonzero(m)[0].min()
             rim = rim * (Y < top + 12)
-        lit = img * face[..., None] * np.array(colour) * 0.72 + rim[..., None] * np.array(colour) * 0.30
+        lit = img * face[..., None] * np.array(colour) * 0.55 + rim[..., None] * np.array(colour) * 0.22
         out = np.where(m[..., None], lit, out)
-    return np.clip(out, 0, 1)
+    # only where the beam from the window actually reaches: above the line from the window's bottom to the floor patch
+    beam = Image.new("L", (W, H))
+    ImageDraw.Draw(beam).polygon([(138, 60), (138, 232), (430, 470), (836, 470), (836, 300)], fill=255)
+    beam = gaussian_filter(np.asarray(beam, float) / 255, 8)
+    return np.clip(out * beam[..., None], 0, 1)
