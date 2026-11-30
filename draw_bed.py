@@ -223,33 +223,27 @@ def duvet():
 
 
 def duvet_unmade():
-    """A thick, fluffy white duvet thrown back as if just out of bed: a few big soft billows heaped over the lower bunk,
-    one puffy roll draped over the front edge, the corner near the pillows flipped back. One outline around the whole."""
-    WHITE, SHADE, LIT = (234, 232, 227, 255), (200, 198, 194, 255), (250, 249, 246, 255)
-    rng = np.random.default_rng(11)
-    sb = S_BACK + 0.04
-    puffs = []
-    for row, sk in enumerate(np.linspace(sb, S_LOW - 0.03, 3)):
-        for X in np.arange(X0 + 40 + (row % 2) * 28, 410, 58):
-            puffs.append((X + rng.uniform(-8, 8), Y_LM - 14 - row * 2 + rng.uniform(-3, 3), sk, 38 + rng.uniform(-4, 6), 17 + rng.uniform(0, 5)))
-    for X in (X0 + 45, 255, 320, 390):                                  # the roll over the front edge
-        puffs.append((X + rng.uniform(-6, 6), Y_LM + 14, S_LOW + 0.005, 40 + rng.uniform(-4, 6), 18))
-    puffs += [(425, Y_LM - 24, sb + 0.10, 28, 14), (440, Y_LM - 18, sb + 0.17, 26, 13)]   # flipped-back corner
-
-    def box(p, grow, k=1.0, dy=0.0):
-        X, Y, sk, rx, ry = p
-        cx, cy = P(X, Y, sk)
-        rx, ry = rx * sk * SS * k, ry * sk * SS * k
-        return (cx - rx - grow, cy - ry - grow + dy * ry, cx + rx + grow, cy + ry + grow + dy * ry)
-
-    for p in puffs:                                                      # silhouette outline only
-        d.ellipse(box(p, 2 * SS), fill=INK)
-    for p in puffs:
-        d.ellipse(box(p, 0), fill=SHADE)
-    for p in puffs:
-        d.ellipse(box(p, 0, 0.92, -0.12), fill=WHITE)
-    for p in puffs:
-        d.ellipse(box(p, 0, 0.5, -0.45), fill=LIT)
+    """A thick white duvet thrown back, one connected piece: a soft lumpy body over the middle of the lower bunk (not
+    reaching the left end), draped over the front edge, its far corner flipped back, with a few gentle billows."""
+    WHITE, SHADE, DEEP, LIT = (234, 232, 227, 255), (204, 202, 198, 255), (182, 180, 178, 255), (250, 249, 246, 255)
+    sb, sf = S_BACK + 0.05, S_LOW + 0.006
+    xl, xr = 255, 430
+    t = np.linspace(0, 1, 14)
+    back = [(xl + (xr - xl) * u, Y_LM - 16 - 5 * np.sin(u * np.pi * 3) ** 2, sb) for u in t]         # lumpy far edge
+    right = [(xr + 6, Y_LM - 12, sb + 0.10), (xr, Y_LM - 6, S_LOW - 0.04), (xr + 4, Y_LM + 2, sf)]
+    front = [(xr + 2, Y_LM + 26, sf), (xr - 60, Y_LM + 30, sf), (xl + 60, Y_LM + 27, sf), (xl, Y_LM + 22, sf)]
+    left = [(xl - 6, Y_LM - 2, sf), (xl - 8, Y_LM - 10, S_LOW - 0.06)]
+    face(back + right + front + left, WHITE)                                                        # one connected body
+    face([(xl - 4, Y_LM, sf), (xr, Y_LM + 2, sf), (xr + 2, Y_LM + 26, sf), (xr - 60, Y_LM + 30, sf),
+          (xl + 60, Y_LM + 27, sf), (xl, Y_LM + 22, sf)], SHADE)                                    # front drape, in shade
+    face([(xr - 30, Y_LM - 18, sb + 0.04), (xr + 6, Y_LM - 12, sb + 0.10), (xr - 8, Y_LM - 22, sb + 0.17)], LIT)  # flipped corner
+    for X, sk, w in ((300, sb + 0.06, 34), (360, sb + 0.13, 30), (320, S_LOW - 0.05, 40)):          # gentle billows
+        cx, cy = P(X, Y_LM - 12, sk)
+        rx, ry = w * sk * SS, 8 * sk * SS
+        d.ellipse((cx - rx, cy - ry, cx + rx, cy + ry), fill=LIT)
+        d.arc((cx - rx, cy - ry, cx + rx, cy + ry * 1.8), 15, 165, fill=DEEP, width=2 * SS)
+    for x in (300, 375):                                                                            # soft folds in the drape
+        d.line([P(x, Y_LM + 4, sf), P(x + 6, Y_LM + 22, sf)], fill=DEEP, width=3 * SS)
 
 
 # Drawing order = what stands in front of what, seen from the camera on the left:
