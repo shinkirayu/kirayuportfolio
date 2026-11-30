@@ -160,20 +160,23 @@ def lean_pillow(cx, by, w, h, lean, base, light, dark):
         nrm = np.array([-(b - a)[1], (b - a)[0]]); nrm = nrm / np.linalg.norm(nrm)
         return [tuple(a + (b - a) * t + nrm * bulge * 4 * t * (1 - t)) for t in np.linspace(0, 1, n)]
     ear = 0.09 * w
-    pts = edge(tl + (-ear, -ear * 0.5), tr + (ear, -ear * 0.6), -h * 0.10) + edge(tr + (ear, -ear * 0.6), br + (ear * 0.6, ear * 0.3), -w * 0.06)
-    pts += edge(br + (ear * 0.6, ear * 0.3), bl + (-ear * 0.6, ear * 0.3), -h * 0.06) + edge(bl + (-ear * 0.6, ear * 0.3), tl + (-ear, -ear * 0.5), -w * 0.06)
+    pts = edge(tl + (-ear, -ear * 0.5), tr + (ear, -ear * 0.6), -h * 0.16) + edge(tr + (ear, -ear * 0.6), br + (ear * 0.6, ear * 0.3), -w * 0.10)
+    pts += edge(br + (ear * 0.6, ear * 0.3), bl + (-ear * 0.6, ear * 0.3), -h * 0.08) + edge(bl + (-ear * 0.6, ear * 0.3), tl + (-ear, -ear * 0.5), -w * 0.10)
     d.polygon(pts, fill=base, outline=INK, width=2 * SS)
     c = (tl + tr + bl + br) / 4
     d.polygon([tuple(tl + (w * .12, h * .14)), tuple(tr + (-w * .12, h * .14)), tuple(c + (w * .05, -h * .02)), tuple(c + (-w * .30, h * .05))], fill=light)
     d.polygon([tuple(bl + (w * .08, -h * .22)), tuple(br + (-w * .05, -h * .25)), tuple(br + (-w * .10, -h * .05)), tuple(bl + (w * .12, -h * .05))], fill=dark)
-    d.line([tuple(c + (-w * .2, -h * .05)), tuple(c + (w * .05, h * .08))], fill=dark, width=3 * SS)          # dimple crease
+    mid = tuple((np.array(base[:3]) + np.array(light[:3])) // 2) + (255,)
+    d.ellipse(tuple(c + (-w * .36, -h * .38)) + tuple(c + (w * .30, h * .18)), fill=mid)                       # soft rounded middle
+    d.ellipse(tuple(c + (-w * .24, -h * .30)) + tuple(c + (w * .12, h * .02)), fill=light)
+    d.arc(tuple(c + (-w * .28, -h * .10)) + tuple(c + (w * .10, h * .22)), 200, 330, fill=dark, width=2 * SS)   # gentle dimple
 
 
 def pillows():
     """Three white pillows leaning back against the ladder end of the lower bunk, overlapping like in the reference."""
-    for x, sk, lean, h in ((478, S_BACK + 0.05, 8, 46), (540, S_BACK + 0.14, 8, 42)):   # two pillows, clearly apart
+    for x, sk, lean, h in ((470, S_BACK + 0.05, 8, 60), (538, S_BACK + 0.15, 8, 54)):   # two pillows, clearly apart
         cx, by = P(x, Y_LM + 2, sk)
-        lean_pillow(cx, by, 72 * sk * SS, h * sk * SS, lean * SS, (226, 224, 220, 255), (246, 245, 242, 255), (176, 174, 176, 255))
+        lean_pillow(cx, by, 92 * sk * SS, h * sk * SS, lean * SS, (226, 224, 220, 255), (246, 245, 242, 255), (176, 174, 176, 255))
 
 
 def puffy(cx, cy, w, h, base, light, dark, ears=0.35, bumps=0.0, seed=1):
