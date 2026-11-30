@@ -52,11 +52,16 @@ gaps = (half("parts/sheer.png", "L") * bare)[..., None]
 import json
 
 
+import pixelate
+import sunlight
+
+
 def footprint(name):
     full = Image.new("RGBA", (W * 2, H * 2))
     for p in json.load(open("layout.json", encoding="utf-8"))["pieces"]:
         if p.get("name") == name and not p.get("hidden"):
-            full.paste(Image.open(f"parts/{p['file']}").convert("RGBA"), (p["x"], p["y"]))
+            art, gx, gy = pixelate.piece(Image.open(f"parts/{p['file']}").convert("RGBA"), p["x"], p["y"])
+            full.paste(art, (gx, gy))                                          # same grid position compose.py uses
     return np.asarray(full.resize((W, H), Image.BOX), float)[..., 3] / 255
 
 
@@ -96,6 +101,11 @@ glass = (poly(FABRIC) * bare)[..., None]
 rail = (poly(RAIL) * bare)[..., None]
 window = np.maximum(poly(FABRIC), poly(RAIL))[..., None]
 empty = half("parts/background_px.png")
+ORDER = [p["name"] for p in json.load(open("layout.json", encoding="utf-8"))["pieces"] if not p.get("hidden")]
+MASKS = {n: footprint(n) for n in ORDER}
+SHADOW = sunlight.floor_shadow(MASKS)[..., None]    # already excludes the furniture itself
+SHADE_TINT = np.array([0.30, 0.24, 0.30])           # shadows are darker and a touch cooler
+SHADOW_DAY, SHADOW_NIGHT = 0.85, 0.6
 
 
 sheer = (half("parts/sheer.png", "L") * bare)[..., None]          # see-through bands of the blind
@@ -220,6 +230,8 @@ def day(source, mode):
     light = (np.array([0.82, 0.74, 0.74]) * dim + sun * np.array([0.75, 0.52, 0.20])
              + point(160, 290, 1000, (1.0, 0.72, 0.4),
                      {"open": 0.5, "striped": 0.38, "lit": 0.38, "closed": 0.12, "veil": 0.12}[mode]))
+    if source is img:                      # window shadows: crisp with the blind open, soft when it is shut
+        source = source * (1 - SHADOW * SHADOW_DAY * (0.45 if mode in ("closed", "veil") else 1) * (1 - SHADE_TINT))
     c = source * light
     glow = sun * np.array([0.10, 0.06, 0.01])
     if mode == "open":
@@ -244,7 +256,9 @@ def night(source, mode):
              + point(160, 290, 620, (0.45, 0.50, 1.0),
                      {"open": 0.45, "striped": 0.3, "lit": 0.3, "closed": 0.1, "veil": 0.1}[mode])
              + point(1760, 520, 760, (1.0, 0.66, 0.38), 1.15) + moon * np.array([0.10, 0.20, 0.36]))
-    c = source * light
+    soft = 0.45 if mode in ("closed", "veil") else 1
+    shaded = source * (1 - SHADOW * SHADOW_NIGHT * soft * (1 - SHADE_TINT)) if source is img else source
+    c = shaded * light
     glow = np.zeros_like(c)
     screen_light = 0
     if source is img and lit.sum() > 20:                                        # screens and PC lights
@@ -277,6 +291,10 @@ WINDOW_PAGE = [(50, 104), (270, 188), (276, 452), (276, 464), (50, 482), (38, 48
 front_area = (gaussian_filter(np.maximum(window[..., 0], poly(WINDOW_PAGE)), 1.0) > 0.01).astype(float)[..., None]
 
 colours = {}
+# sunlight / moonlight landing on the furniture (the page stripes it through the blind)
+save("day_sun", sunlight.sun_on(MASKS, img, (1.0, 0.66, 0.32), ORDER))
+save("night_sun", sunlight.sun_on(MASKS, img, (0.12, 0.17, 0.34), ORDER))
+
 for mood, scene in (("day", day), ("night", night)):
     dark = scene(img, "closed")
     save(f"{mood}_dark", dark)                                                       # blind blocking everything
@@ -340,6 +358,8 @@ for side, (lx, ly) in LAMPS.items():
     glow *= 1 - front_area * bare[..., None]                       # the window view is outside: lamps don't light it
     vig = np.clip((X / W - 0.5) ** 2 * 1.3 + (Y / H - 0.5) ** 2 * 1.6, 0, 1)
     glow *= (1 - 0.4 * vig)[..., None]
+    blocked = sunlight.floor_shadow(MASKS, lamp_x=lx)                      # furniture blocks this lamp's light
+    glow *= (1 - 0.8 * blocked)[..., None]
     save(f"lamp_{side}", gaussian_filter(glow, (0.4, 0.4, 0)))
 print("wrote out/lamp_left.png out/lamp_right.png")
 

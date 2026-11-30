@@ -138,6 +138,16 @@
 
   const rays = Object.assign(document.createElement("canvas"), { width: W, height: H });
   const shadowMasks = ["out/occ_desk.png", "out/occ_chair.png"].map((src) => Object.assign(new Image(), { src }));
+  function sunPath(ctx, share) {     // slanted bands, as wide as the gap in the blind (share 1 = everything)
+    const SLOPE = 0.42, STEP = 22;
+    ctx.beginPath();
+    if (share >= 0.99) { ctx.rect(0, 0, W, H); return; }
+    for (let c = -400; c < H + 40; c += STEP) {
+      const h = STEP * share;
+      ctx.moveTo(0, c); ctx.lineTo(W, c + W * SLOPE); ctx.lineTo(W, c + W * SLOPE + h); ctx.lineTo(0, c + h); ctx.closePath();
+    }
+  }
+
   function scene(which) {
     const L = layers[which];
     const c = offscreen[which] || (offscreen[which] = Object.assign(document.createElement("canvas"), { width: W, height: H }));
@@ -156,6 +166,10 @@
     x.closePath(); x.clip(); x.drawImage(L.open, 0, 0); x.restore();
     drawBlind(x, L.veil, BLIND_COLOURS[which]);
     x.drawImage(L.front, 0, 0);                              // furniture stays in front of the blind
+    if (rayWidth() > 0.005) {                                // the same light landing on rack, chair and monitor top
+      x.save(); sunPath(x, rayWidth() * 2); x.clip(); x.globalCompositeOperation = "lighter";
+      x.globalAlpha = Math.min(1, rayWidth() * 2.4); x.drawImage(L.sun, 0, 0); x.restore();
+    }
     return c;
   }
 
@@ -524,7 +538,7 @@
     document.querySelector("#grain").style.backgroundImage = `url(${c.toDataURL()})`;
   }
   for (const l of lamps) load(`out/lamp_${l.side}.png`).then((im) => { l.image = im; kick(); });
-  Promise.all(["day", "night"].flatMap((m) => ["dark", "open", "lit", "veil", "front"].map((n) => load(`out/${m}_${n}.png`).then((im) => {
+  Promise.all(["day", "night"].flatMap((m) => ["dark", "open", "lit", "veil", "front", "sun"].map((n) => load(`out/${m}_${n}.png`).then((im) => {
     (layers[m] ||= {})[n] = im;
   })))).then(() => {
     if (location.hash.includes("night")) { night = nightTo = 1; mood.textContent = "DAY"; }
