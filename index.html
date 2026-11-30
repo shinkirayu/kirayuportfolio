@@ -77,28 +77,29 @@
   function drawBlind(ctx, veil, colours) {
     const front = `rgb(${colours.front})`, back = `rgb(${colours.back})`;
     const shiftFront = travel / 2, shiftBack = -travel / 2;
-    for (let x = 24; x < 138; x++) {                         // bottom rail, as wide as the casing; rolled up it sits under it
-      const top = fabricTop(x), rail = top + (fabricBottom(x) - top) * drop;
-      ctx.fillStyle = `rgb(${colours.rail})`; ctx.fillRect(x, rail, 1, RAIL);
-      ctx.fillStyle = `rgb(${colours.edge})`; ctx.fillRect(x, rail, 1, 1); ctx.fillRect(x, rail + RAIL - 1, 1, 1);
+    const snap = (v) => Math.round(v / 2) * 2;               // the room's pixel grid: 2 page pixels
+    for (let x = 24; x < 138; x += 2) {                      // bottom rail, as wide as the casing; rolled up it sits under it
+      const top = fabricTop(x), rail = snap(top + (fabricBottom(x) - top) * drop);
+      ctx.fillStyle = `rgb(${colours.rail})`; ctx.fillRect(x, rail, 2, RAIL);
+      ctx.fillStyle = `rgb(${colours.edge})`; ctx.fillRect(x, rail, 2, 2); ctx.fillRect(x, rail + RAIL - 2, 2, 2);
     }
-    for (let x = 25; x < 135; x++) {
-      const top = fabricTop(x), height = fabricBottom(x) - top;
-      const bottom = top + height * drop;                    // the rail end of the fabric
+    for (let x = 24; x < 136; x += 2) {
+      const top = snap(fabricTop(x + 1)), height = fabricBottom(x + 1) - fabricTop(x + 1);
+      const bottom = snap(top + height * drop);                    // the rail end of the fabric
       if (bottom - top < 0.5) continue;
-      let runStart = Math.ceil(top), runKind = null;           // starts just under the casing
+      let runStart = top, runKind = null;           // starts just under the casing
       const flush = (end) => {
         if (runKind === null || end <= runStart) return;
-        if (runKind === "sheer") ctx.drawImage(veil, x, runStart, 1, end - runStart, x, runStart, 1, end - runStart);
-        else { ctx.fillStyle = runKind === "front" ? front : back; ctx.fillRect(x, runStart, 1, end - runStart); }
+        if (runKind === "sheer") ctx.drawImage(veil, x, runStart, 2, end - runStart, x, runStart, 2, end - runStart);
+        else { ctx.fillStyle = runKind === "front" ? front : back; ctx.fillRect(x, runStart, 2, end - runStart); }
       };
-      for (let y = Math.ceil(top); y < Math.floor(bottom); y++) {
-        const v = (bottom - y - 0.5) / height * BANDS;       // counted up from the rail: the bands ride with it
+      for (let y = top; y < bottom; y += 2) {
+        const v = (bottom - y - 1) / height * BANDS;       // counted up from the rail: the bands ride with it
         // solid bands are a touch over half a band, so shut they overlap and no sheer pixel peeks through
         const kind = frac(v + shiftFront + 0.03) < 0.56 ? "front" : frac(v + shiftBack + 0.03) < 0.56 ? "back" : "sheer";
         if (kind !== runKind) { flush(y); runStart = y; runKind = kind; }
       }
-      flush(Math.floor(bottom));
+      flush(bottom);
     }
   }
 

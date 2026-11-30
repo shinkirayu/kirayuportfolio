@@ -45,7 +45,7 @@ def half(path, mode="RGB"):
 
 img = half("room.png")
 # Sky shows through the blind's sheer bands, except where a furniture piece stands in front.
-bare = np.abs(img - half("parts/background.png")).sum(-1) < 0.03
+bare = np.abs(img - half("parts/background_px.png")).sum(-1) < 0.03
 gaps = (half("parts/sheer.png", "L") * bare)[..., None]
 
 # Screens and PC lights: the bright blue/violet pixels of the desk piece (not covered by the chair). They follow it.
@@ -96,7 +96,7 @@ MULLION = [(167, 150), (180, 155), (180, 450), (167, 451)]
 glass = (poly(FABRIC) * bare)[..., None]
 rail = (poly(RAIL) * bare)[..., None]
 window = np.maximum(poly(FABRIC), poly(RAIL))[..., None]
-empty = half("parts/background.png")
+empty = half("parts/background_px.png")
 
 
 sheer = (half("parts/sheer.png", "L") * bare)[..., None]          # see-through bands of the blind
