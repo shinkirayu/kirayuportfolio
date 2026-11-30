@@ -151,27 +151,47 @@ def soft_box(x0, x1, y_bottom, height, s0, s1, top, front, side, outline=INK):
           (x1 - r, y_bottom, s1), (x0 + r, y_bottom, s1), (x0, y_bottom - r / 2, s1), (x0, yt + r, s1)], front, outline)
 
 
+def puffy(cx, cy, w, h, base, light, dark, ears=0.35, bumps=0.0, seed=1):
+    """A soft cushion outline: a rounded rectangle whose sides bulge and corners pinch out into ears, with a lit top,
+    a shaded bottom and a crease. cx, cy, w, h in supersampled pixels."""
+    rng = np.random.default_rng(seed)
+    pts = []
+    for t in np.linspace(0, 2 * np.pi, 72, endpoint=False):
+        c, s_ = np.cos(t), np.sin(t)
+        ex = np.sign(c) * abs(c) ** 0.45
+        ey = np.sign(s_) * abs(s_) ** 0.45
+        corner = abs(c * s_) * 2                             # 1 at the corners
+        pinch = 1 + ears * corner ** 6                       # ears stick out at the corners
+        bulge = 1 + 0.06 * (1 - corner) + bumps * rng.uniform(-1, 1)
+        pts.append((cx + w / 2 * ex * pinch * bulge, cy + h / 2 * ey * pinch * bulge))
+    d.polygon(pts, fill=base, outline=INK, width=2 * SS)
+    d.ellipse((cx - w * 0.38, cy - h * 0.42, cx + w * 0.30, cy + h * 0.02), fill=light)            # lit top
+    d.chord((cx - w * 0.46, cy - h * 0.05, cx + w * 0.46, cy + h * 0.48), 20, 160, fill=dark)     # shaded underside
+    d.line([(cx - w * 0.25, cy + h * 0.05), (cx, cy + h * 0.12), (cx + w * 0.2, cy + h * 0.02)], fill=dark, width=3 * SS)  # crease
+    return pts
+
+
 def pillows():
-    """Two white pillows at the ladder (right) end of the lower bunk."""
-    soft_box(450, 560, Y_LM, 38, S_BACK + 0.02, S_BACK + 0.12, (236, 233, 224, 255), (210, 206, 196, 255), (188, 184, 174, 255))
-    soft_box(462, 572, Y_LM, 32, S_BACK + 0.13, S_BACK + 0.23, (244, 241, 232, 255), (218, 214, 204, 255), (194, 190, 180, 255))
+    """Two soft white pillows at the ladder (right) end of the lower bunk, the back one leaning a little higher."""
+    for x, h, sk, seed in ((505, 40, S_BACK + 0.06, 3), (520, 34, S_BACK + 0.17, 4)):
+        cx, cy = P(x, Y_LM - h / 2 + 3, sk)
+        puffy(cx, cy, 118 * sk * SS, h * sk * SS, (226, 222, 212, 255), (246, 243, 236, 255), (194, 189, 178, 255), seed=seed)
 
 
 def duvet():
-    """The maroon floral duvet, folded on the lower bunk."""
-    s0, s1 = S_BACK + 0.03, S_BACK + 0.20
-    soft_box(185, 345, Y_LM, 22, s0, s1, (122, 34, 66, 255), (98, 24, 52, 255), (84, 20, 44, 255))
+    """The maroon floral duvet, folded on the lower bunk: a soft lumpy slab with fold lines and flowers."""
+    sk = S_BACK + 0.12
+    cx, cy = P(265, Y_LM - 12, sk)
+    w, h = 170 * sk * SS, 30 * sk * SS
+    puffy(cx, cy, w, h, (112, 30, 60, 255), (140, 44, 80, 255), (82, 20, 44, 255), ears=0.12, bumps=0.025, seed=9)
+    for f in (0.3, 0.62):                                    # folds
+        d.line([(cx - w / 2 + 4 * SS, cy - h / 2 + h * f), (cx + w / 2 - 4 * SS, cy - h / 2 + h * f + 2 * SS)], fill=(82, 20, 44, 255), width=3 * SS)
     rng = np.random.default_rng(7)
-    for _ in range(26):                                      # pink and violet flowers, one or two grid pixels each
-        x = rng.uniform(195, 335)
-        if rng.random() < 0.55:
-            y, sk = Y_LM - 22, s0 + rng.uniform(0.01, s1 - s0 - 0.01)
-        else:
-            y, sk = Y_LM - rng.uniform(4, 18), s1
-        cx, cy = P(x, y, sk)
-        col = [(214, 120, 160, 255), (234, 160, 190, 255), (150, 80, 150, 255)][rng.integers(3)]
-        rr = 2 * SS * rng.choice([1, 1.6])
-        d.ellipse((cx - rr, cy - rr, cx + rr, cy + rr), fill=col)
+    for _ in range(30):                                      # pink and violet flowers
+        x, y = cx + rng.uniform(-0.42, 0.42) * w, cy + rng.uniform(-0.38, 0.36) * h
+        col = [(214, 120, 160, 255), (236, 164, 194, 255), (160, 86, 156, 255)][rng.integers(3)]
+        rr = 2 * SS * rng.choice([1, 1.7])
+        d.ellipse((x - rr, y - rr, x + rr, y + rr), fill=col)
 
 
 # Drawing order = what stands in front of what, seen from the camera on the left:
