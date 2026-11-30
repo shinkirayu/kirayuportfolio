@@ -314,7 +314,7 @@
   const front = Object.assign(document.createElement("canvas"), { width: W, height: H });
   { const f = front.getContext("2d"); f.fillStyle = "#000"; for (const [y, x0, x1] of HOVER.computer.runs) f.fillRect(x0, y, x1 - x0, 1); }
   // ---- the bead chain is a rope: hangs from the roller, follows your hand anywhere, drops and swings when let go ----
-  const ANCHOR = [142, 104], N = 24, SEG = 6.5;           // starts just under the roller casing
+  const ANCHOR = [142, 104], N = 16, SEG = 6.5;           // starts just under the roller casing
   const rope = Array.from({ length: N + 1 }, (_, i) => ({ x: ANCHOR[0], y: ANCHOR[1] + i * SEG, px: ANCHOR[0], py: ANCHOR[1] + i * SEG }));
   let grip = null;                                          // where the hand holds the end of the chain (canvas px)
   let ropeMoving = false;
