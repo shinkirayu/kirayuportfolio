@@ -263,7 +263,7 @@ def duvet_unmade():
                 [(346, -44, sb + .04), (368, -26, sb + .06), (344, -22, sb + .10)],
                 [(400, -34, sb + .03), (422, -18, sb + .08), (396, -14, sb + .10)]):
         poly(tri, LIT)
-    d.line([pt(*p) for p in [(468, 2, sf)] + hem + [(200, 6, sf)]], fill=GREY, width=9 * SS, joint="curve")  # the lower edge, outlined again
+    d.line([pt(*p) for p in [(468, 2, sf)] + hem + [(200, 6, sf)]], fill=GREY, width=7 * SS, joint="curve")  # the lower edge, outlined again
 
 
 # Drawing order = what stands in front of what, seen from the camera on the left:
