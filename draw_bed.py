@@ -40,7 +40,8 @@ def tube(points, w=TUBE):
     d.line(pts, fill=INK, width=round((w + 4) * s * SS), joint="curve")
     d.line(pts, fill=TUBE_C, width=round(w * s * SS), joint="curve")
     off = w * s * SS * 0.22
-    d.line([(x - off, y - off) for x, y in pts], fill=TUBE_HI, width=max(SS, round(w * s * SS * 0.18)), joint="curve")
+    d.line([(x + off, y + off) for x, y in pts], fill=(15, 14, 20, 255), width=max(4 * SS, round(w * s * SS * 0.3)), joint="curve")
+    d.line([(x - off, y - off) for x, y in pts], fill=TUBE_HI, width=4 * SS, joint="curve")    # one grid pixel: survives
 
 
 def face(pts, fill, outline=INK):
@@ -68,26 +69,38 @@ def end_frame(X):
     path += corner(Y_LOOP + R_Y, S_BACK, Y_LOOP, S_BACK + R_S)[1:]
     path += [(Y_LOOP, S_TOP - R_S)]
     path += corner(Y_LOOP, S_TOP - R_S, Y_LOOP + R_Y, S_TOP, first="s")[1:]
-    path += [(Y_C - R_Y, S_TOP)]
-    path += corner(Y_C - R_Y, S_TOP, Y_C, S_TOP + R_S, first="s")[1:]
-    path += [(Y_C, S_LOW - R_S)]
-    path += corner(Y_C, S_LOW - R_S, Y_C + R_Y, S_LOW)[1:]
+    ya, yb = Y_TR + 6, Y_LM - 10                                         # the C-curve: one smooth bend outward
+    for a in np.linspace(0, 1, 16):
+        t = a * a * (3 - 2 * a)
+        path.append((ya + (yb - ya) * a, S_TOP + (S_LOW - S_TOP) * t))
     path += [(FLOOR, S_LOW)]
     tube([(X, y, s) for y, s in path])
     for y in (22, Y_C + 34, Y_C + 70):                                  # ladder rungs
-        front = S_TOP if y < Y_C else S_LOW
+        a = min(1, max(0, (y - (Y_TR + 6)) / (Y_LM - 10 - Y_TR - 6)))
+        front = S_TOP + (S_LOW - S_TOP) * a * a * (3 - 2 * a)
         tube([(X, y, S_BACK + 0.004), (X, y, front - 0.004)], TUBE * 0.75)
 
 
 def mattress(ytop, ybot, s_front, rail_bottom):
+    """Thick padded mattress: rounded front corners, a lit rounded top edge, soft folds; on a bevelled steel rail."""
     x0, x1 = X0 + 4, X1 - 4
     s0 = S_BACK + 0.008
+    r = 9                                                    # corner rounding, room units
     face([(x0, ytop, s0), (x1, ytop, s0), (x1, ytop, s_front), (x0, ytop, s_front)], MAT_TOP)          # top
     face([(x0, ytop, s0), (x0, ytop, s_front), (x0, ybot, s_front), (x0, ybot, s0)], MAT_SIDE)         # left side
-    face([(x0, ytop, s_front), (x1, ytop, s_front), (x1, ybot, s_front), (x0, ybot, s_front)], MAT_FRONT)  # front
-    d.line([P(x0, ytop + 6, s_front), P(x1, ytop + 6, s_front)], fill=MAT_SEAM, width=SS)              # piping seam
+    front = [(x0 + r, ytop, s_front), (x1 - r, ytop, s_front), (x1, ytop + r, s_front), (x1, ybot - r, s_front),
+             (x1 - r, ybot, s_front), (x0 + r, ybot, s_front), (x0, ybot - r, s_front), (x0, ytop + r, s_front)]
+    face(front, MAT_FRONT)
+    lit = [(x0 + r, ytop + 1, s_front), (x1 - r, ytop + 1, s_front), (x1 - 2, ytop + 8, s_front), (x0 + 2, ytop + 8, s_front)]
+    d.polygon([P(*p) for p in lit], fill=MAT_TOP)                                                   # rounded top edge
+    d.line([P(x0 + r, ytop + 10, s_front), P(x1 - r, ytop + 10, s_front)], fill=MAT_SEAM, width=4 * SS)    # piping seam
+    d.line([P(x0 + r, ybot - 4, s_front), P(x1 - r, ybot - 4, s_front)], fill=MAT_SIDE, width=4 * SS)  # shaded underside
     face([(X0, ybot, s_front), (X1, ybot, s_front), (X1, rail_bottom, s_front), (X0, rail_bottom, s_front)], RAIL_C)
-    d.line([P(X0, ybot + 2, s_front), P(X1, ybot + 2, s_front)], fill=RAIL_HI, width=SS)               # steel rail glint
+    d.line([P(X0, ybot + 2, s_front), P(X1, ybot + 2, s_front)], fill=RAIL_HI, width=4 * SS)           # bevel
+    d.line([P(X0, rail_bottom - 2, s_front), P(X1, rail_bottom - 2, s_front)], fill=(12, 11, 16, 255), width=SS)
+    for bx in (X0 + 22, X1 - 22):                                                                       # bolts
+        cx, cy = P(bx, (ybot + rail_bottom) / 2, s_front)
+        d.ellipse((cx - 2 * SS, cy - 2 * SS, cx + 2 * SS, cy + 2 * SS), fill=RAIL_HI)
 
 
 # Drawing order = what stands in front of what, seen from the camera on the left:

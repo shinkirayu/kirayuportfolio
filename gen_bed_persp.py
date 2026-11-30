@@ -90,17 +90,17 @@ def paint(photos):
     rack = Image.open("parts/rack.png").convert("RGBA")
     style = Image.new("RGBA", (rack.width + 40, rack.height + 40), MAGENTA + (255,))
     style.alpha_composite(rack, (20, 20))
-    prompt = ("Image 1 is an exact geometry guide of my bunk bed on a magenta background, drawn in the game room's camera. "
-              "Paint the finished sprite DIRECTLY OVER IT: every tube, mattress, rail and rung keeps exactly the same pixel "
-              "position, size and direction as in image 1. The bed stands square to the back wall: the long front edges of both "
-              "mattresses and both steel rails are PERFECTLY HORIZONTAL, the posts are perfectly vertical, and only the short "
-              "depth edges slant up toward the upper LEFT, exactly as in image 1. Do not turn, rotate, mirror or re-angle the bed. "
-              "Image 2 is a real photo of the bed from the front: copy only its look - thick round matte-black tubes, a rounded "
-              "loop above the top bunk at each end, the tube curving out to the deeper lower bunk, ladder rungs, guard rail, "
-              "thick grey mattresses on flat black steel rails. Keep the tubes as thick as in the guide. Style: image 3 (a clothes "
-              "rack from the same game): crisp pixel art, square pixels, hard dark outlines, flat 2-3 tone colours, no blur. "
-              "Everything else stays flat solid pure magenta (#FF00FF): no wall, no floor, no shadow, no text.")
-    refs = [(Image.open("parts/source/bed_guide.png"), 1400)] + [(Image.open(p), 900) for p in photos] + [(style, 800)]
+    prompt = ("Image 1 is my bunk bed already drawn in the game room's exact camera and perspective, on a magenta background. "
+              "Its shape, angle, size and - most important - WHAT IS IN FRONT OF WHAT are already correct: the back post on the "
+              "right is hidden behind both mattresses; the right end's loop, curving tube and ladder rungs are in front of the "
+              "lower mattress; the whole left end is in front of everything. Repaint it as a finished, detailed pixel-art sprite "
+              "DIRECTLY OVER image 1, keeping every part at exactly the same pixel position, size and overlap order. Do not move, "
+              "turn or redraw the layout. Add the detail and finish of image 3 (an earlier painting of this bed): rounded tube "
+              "shading with highlights, soft fabric folds and rounded edges on the thick grey mattresses, the steel rails' bevel. "
+              "Image 2 is a real photo of the bed for colours and materials. Match the style of image 4 (a clothes rack from the "
+              "same game): crisp pixel art, square pixels, hard dark outlines, no blur. Everything else stays flat solid pure "
+              "magenta (#FF00FF): no wall, no floor, no shadow, no text.")
+    refs = [(Image.open("parts/source/bed_guide.png"), 1400)] + [(Image.open(p), 900) for p in photos] + [(Image.open("parts/source/bed_thick_raw.png"), 900), (style, 800)]
     body = {"model": "google/gemini-3-pro-image", "modalities": ["image", "text"],
             "image_config": {"aspect_ratio": "4:3", "image_size": "2K"},
             "messages": [{"role": "user", "content": [{"type": "text", "text": prompt}] +
