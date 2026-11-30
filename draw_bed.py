@@ -23,7 +23,7 @@ R_Y, R_S = 22, 0.022                     # corner radius (in height, in depth)
 
 INK, TUBE_C, TUBE_HI = (7, 6, 11, 255), (28, 27, 35, 255), (96, 94, 112, 255)
 RAIL_C, RAIL_HI = (22, 21, 28, 255), (58, 56, 70, 255)
-MAT_TOP, MAT_FRONT, MAT_SIDE, MAT_SEAM = (128, 128, 137, 255), (96, 96, 105, 255), (80, 80, 89, 255), (70, 70, 79, 255)
+MAT_TOP, MAT_FRONT, MAT_SIDE, MAT_SEAM = (152, 152, 160, 255), (124, 124, 132, 255), (104, 104, 112, 255), (96, 96, 104, 255)
 
 im = Image.new("RGBA", (1672 * SS, 941 * SS))
 d = ImageDraw.Draw(im)
@@ -57,21 +57,26 @@ def corner(y0, s0, y1, s1, n=7, first="y"):
     return [(y0 + (y1 - y0) * (1 - np.cos(a * np.pi / 2)), s0 + (s1 - s0) * np.sin(a * np.pi / 2)) for a in t]
 
 
-def end_frame(X, rungs=True):
-    path = [(FLOOR, S_BACK), (Y_LOOP + R_Y, S_BACK)]
-    path += corner(Y_LOOP + R_Y, S_BACK, Y_LOOP, S_BACK + R_S)[1:]          # up and over: the loop
+def back_post(X):
+    """The end's back post, against the wall: the mattresses stand in front of it."""
+    tube([(X, FLOOR, S_BACK), (X, Y_LOOP + R_Y, S_BACK)])
+
+
+def end_frame(X):
+    """Loop over the top bunk, then the C-curve out to the deeper lower bunk and down to the floor, plus ladder rungs."""
+    path = [(Y_LOOP + R_Y, S_BACK)]
+    path += corner(Y_LOOP + R_Y, S_BACK, Y_LOOP, S_BACK + R_S)[1:]
     path += [(Y_LOOP, S_TOP - R_S)]
     path += corner(Y_LOOP, S_TOP - R_S, Y_LOOP + R_Y, S_TOP, first="s")[1:]
-    path += [(Y_C - R_Y, S_TOP)]                                            # down past the top bunk
-    path += corner(Y_C - R_Y, S_TOP, Y_C, S_TOP + R_S, first="s")[1:]       # C-curve: out toward the viewer
+    path += [(Y_C - R_Y, S_TOP)]
+    path += corner(Y_C - R_Y, S_TOP, Y_C, S_TOP + R_S, first="s")[1:]
     path += [(Y_C, S_LOW - R_S)]
     path += corner(Y_C, S_LOW - R_S, Y_C + R_Y, S_LOW)[1:]
-    path += [(FLOOR, S_LOW)]                                                # down to the floor
+    path += [(FLOOR, S_LOW)]
     tube([(X, y, s) for y, s in path])
-    if rungs:
-        for y in (22, Y_C + 34, Y_C + 70):                                  # ladder rungs
-            front = S_TOP if y < Y_C else S_LOW
-            tube([(X, y, S_BACK + 0.004), (X, y, front - 0.004)], TUBE * 0.75)
+    for y in (22, Y_C + 34, Y_C + 70):                                  # ladder rungs
+        front = S_TOP if y < Y_C else S_LOW
+        tube([(X, y, S_BACK + 0.004), (X, y, front - 0.004)], TUBE * 0.75)
 
 
 def mattress(ytop, ybot, s_front, rail_bottom):
@@ -85,13 +90,17 @@ def mattress(ytop, ybot, s_front, rail_bottom):
     d.line([P(X0, ybot + 2, s_front), P(X1, ybot + 2, s_front)], fill=RAIL_HI, width=SS)               # steel rail glint
 
 
-end_frame(X1)                                   # far end first: the mattresses stand in front of it
+# Drawing order = what stands in front of what, seen from the camera on the left:
+back_post(X1)                                   # right back post: behind both mattresses
 mattress(Y_LM, Y_LMB, S_LOW, Y_LR)
 mattress(Y_TM, Y_TMB, S_TOP, Y_TR)
-tube([(300, Y_TMB, S_TOP), (300, -96, S_TOP)], TUBE * 0.7)                 # guard rail
-tube([(530, Y_TMB, S_TOP), (530, -96, S_TOP)], TUBE * 0.7)
-tube([(300, -96, S_TOP), (530, -96, S_TOP)], TUBE * 0.7)
-end_frame(X0)                                   # near end last
+end_frame(X1)                                   # right end's loop, front tube and rungs
+for y in (-96, -70):                            # guard rail: two bars between two posts, like the photo
+    tube([(300, y, S_TOP), (530, y, S_TOP)], TUBE * 0.7)
+for x in (300, 530):
+    tube([(x, Y_TMB, S_TOP), (x, -96, S_TOP)], TUBE * 0.7)
+back_post(X0)                                   # the left end is nearest the camera: all of it in front
+end_frame(X0)
 
 small = im.resize((1672, 941), Image.LANCZOS)
 a = np.asarray(small).copy()
