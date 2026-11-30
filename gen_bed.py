@@ -23,22 +23,23 @@ def uri(im, n):
     return "data:image/png;base64," + base64.b64encode(b.getvalue()).decode()
 
 
-shape = Image.open("parts/source/bed_clean_ends_raw.png")         # angle, size and style to keep
-photo = Image.open(sys.argv[1])                                     # the real bed, from another angle
+shape = Image.open("parts/source/bed_mirrored_raw.png")           # size, framing and style to keep
+front = Image.open("parts/source/bed_photo_front.png")              # the real bed from the room's own angle
+photos = [Image.open(p) for p in sys.argv[1:]]                      # other angles, for the tube shapes
 rack = Image.open("parts/rack.png").convert("RGBA")
 style = Image.new("RGBA", (rack.width + 40, rack.height + 40), (255, 0, 255, 255))
 style.alpha_composite(rack, (20, 20))
-prompt = ("Image 1 is my bunk bed game sprite: keep its exact camera angle (straight from the front, long side facing us), its "
-          "size and framing on the canvas, its grey bedding and pillows and its crisp pixel-art style matching image 3. "
-          "Image 2 is a real photo of the same bed: copy the END FRAMES exactly from it. Each end is two black round tubes seen "
-          "edge-on: an outer post running straight from the floor to the top, where it bends over in a rounded arch above the "
-          "upper bunk and comes down as an inner post; that inner post bends in a rounded curve at mid height and runs "
-          "horizontally into the lower bunk's side rail, like an S-shaped tube. On the left end, short horizontal ladder rungs "
-          "join the two posts between the floor and the upper bunk. The right end has the same arch over the upper bunk and the "
-          "same rounded curve into the lower bunk, without rungs. The upper bunk keeps its guard rail of vertical bars. "
-          "No brass brackets, no hanging handle. "
-          "Background: one flat solid pure magenta (#FF00FF) everywhere around and between the frame. No floor, no shadow.")
-refs = [(shape, 1200), (photo, 700), (style, 900)]
+prompt = ("Image 1 is a real photo of my bunk bed taken straight from the front. Redraw EXACTLY this bed - its frame design, "
+          "proportions and layout - as a pixel-art game sprite in the style of image 2 (a clothes rack from the same game): "
+          "visible square pixels, hard dark outlines, flat 2-3 tone colour blocks, no blur. Same front-on camera as the photo. "
+          "Copy it faithfully: a twin-over-full bunk - the top bunk shorter, the lower bunk longer and sticking out past it on "
+          "both sides. Each end: a rounded black tube loop above the top mattress; below the top bunk the tube bends OUTWARD in "
+          "a smooth curve and runs down to the outer corner of the longer lower bunk, then a straight leg to the floor; short "
+          "ladder rungs between the posts at each end. On the top bunk a guard rail: one long horizontal bar with short posts "
+          "at its ends, in the middle of the front. Plain grey mattresses, no pillows, no bedding, no cables. "
+          "Draw only the bed. Background: one flat solid pure magenta (#FF00FF) everywhere around and between the frame. "
+          "No floor, no wall, no shadow, no text, no labels. The bed fills the image edge to edge.")
+refs = [(front, 1000), (style, 800)]
 body = {"model": "google/gemini-3.1-flash-image", "modalities": ["image", "text"], "image_config": {"aspect_ratio": "4:3"},
         "messages": [{"role": "user", "content": [{"type": "text", "text": prompt}] +
                       [{"type": "image_url", "image_url": {"url": uri(im, n)}} for im, n in refs]}]}
