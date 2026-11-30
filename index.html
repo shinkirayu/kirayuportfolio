@@ -183,8 +183,8 @@
   const SHOW_LABELS = false;                                  // labels hidden for now
   const targets = [
     { name: "Computer", data: "computer", action: () => {} },  // desk + PC; future functions go in action
-    { name: "Left light", rocker: [184, 192] },               // top half of the right-hand switch button
-    { name: "Right light", rocker: [192, 200] },              // bottom half
+    { name: "Left light", rocker: [186, 194] },               // top half of the right-hand switch button
+    { name: "Right light", rocker: [194, 202] },              // bottom half
   ];
   for (const tg of targets) {
     if (!tg.data) continue;
@@ -200,7 +200,7 @@
   }
   for (const tg of targets.filter((t) => t.rocker)) {
     const [y0, y1] = tg.rocker;
-    tg.hit = (px, py) => px >= 0 && px < 18 && py >= (y0 === 184 ? 178 : 192) && py < (y0 === 184 ? 192 : 206);
+    tg.hit = (px, py) => px >= 0 && px < 18 && py >= (y0 === 186 ? 178 : 194) && py < (y0 === 186 ? 194 : 206);
     tg.label = [13, 172];
   }
   let hovered = null;
@@ -219,7 +219,7 @@
     else {                                                    // outline just the half of the button being pointed at
       const [y0, y1] = hovered.rocker;
       g.fillStyle = "#fff8e8";
-      g.fillRect(6, y0, 8, 2); g.fillRect(6, y1 - 2, 8, 2); g.fillRect(6, y0, 2, y1 - y0); g.fillRect(12, y0, 2, y1 - y0);
+      g.fillRect(10, y0, 6, 1); g.fillRect(10, y1 - 1, 6, 1); g.fillRect(10, y0, 1, y1 - y0); g.fillRect(15, y0, 1, y1 - y0);   // the right plate's face
     }
     g.restore();
     if (!SHOW_LABELS) return;
