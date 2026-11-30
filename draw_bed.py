@@ -174,9 +174,9 @@ def lean_pillow(cx, by, w, h, lean, base, light, dark):
 
 def pillows():
     """Three white pillows leaning back against the ladder end of the lower bunk, overlapping like in the reference."""
-    for x, sk, lean, h in ((470, S_BACK + 0.05, 8, 60), (538, S_BACK + 0.15, 8, 54)):   # two pillows, clearly apart
+    for x, sk, lean, h in ((466, S_BACK + 0.05, 8, 72), (540, S_BACK + 0.15, 8, 64)):   # two pillows, clearly apart
         cx, by = P(x, Y_LM + 2, sk)
-        lean_pillow(cx, by, 92 * sk * SS, h * sk * SS, lean * SS, (226, 224, 220, 255), (246, 245, 242, 255), (176, 174, 176, 255))
+        lean_pillow(cx, by, 108 * sk * SS, h * sk * SS, lean * SS, (226, 224, 220, 255), (246, 245, 242, 255), (176, 174, 176, 255))
 
 
 def puffy(cx, cy, w, h, base, light, dark, ears=0.35, bumps=0.0, seed=1):
@@ -223,22 +223,33 @@ def duvet():
 
 
 def duvet_unmade():
-    """A white duvet thrown back as if just out of bed: spread over the lower bunk, a corner flipped back, draped over
-    the front edge, with soft wrinkles."""
-    WHITE, SHADE, DEEP, LIT = (232, 230, 224, 255), (198, 196, 192, 255), (168, 166, 164, 255), (248, 247, 243, 255)
-    sb, sf = S_BACK + 0.03, S_LOW + 0.005
-    top = [(X0 + 10, Y_LM - 6, sb), (300, Y_LM - 10, sb + 0.01), (395, Y_LM - 8, sb + 0.05), (430, Y_LM - 12, sb + 0.10),
-           (418, Y_LM - 6, S_LOW - 0.06), (440, Y_LM - 4, sf)]
-    near = [(440, Y_LM + 24, sf), (360, Y_LM + 30, sf), (270, Y_LM + 22, sf), (200, Y_LM + 28, sf), (X0 + 10, Y_LM + 18, sf)]
-    face(top + near, WHITE)                                                                    # spread, draping over the edge
-    face([(395, Y_LM - 8, sb + 0.05), (430, Y_LM - 12, sb + 0.10), (418, Y_LM - 6, S_LOW - 0.06),
-          (372, Y_LM - 14, sb + 0.13)], SHADE)                                                 # the corner flipped back
-    face([(372, Y_LM - 14, sb + 0.13), (418, Y_LM - 6, S_LOW - 0.06), (392, Y_LM - 18, sb + 0.17)], LIT)
-    d.line([P(X0 + 10, Y_LM, sf), P(440, Y_LM + 2, sf)], fill=SHADE, width=4 * SS)            # the front fold over the edge
-    for x0_, x1_, y_, sk in ((210, 300, Y_LM - 8, sb + 0.09), (250, 360, Y_LM - 6, sb + 0.16), (230, 290, Y_LM + 12, sf),
-                             (310, 380, Y_LM + 16, sf)):                                     # wrinkles
-        d.line([P(x0_, y_, sk), P((x0_ + x1_) / 2, y_ + 3, sk), P(x1_, y_ - 1, sk)], fill=DEEP, width=3 * SS, joint="curve")
-        d.line([P(x0_ + 4, y_ - 3, sk), P((x0_ + x1_) / 2, y_, sk)], fill=LIT, width=3 * SS)
+    """A thick, fluffy white duvet thrown back as if just out of bed: a few big soft billows heaped over the lower bunk,
+    one puffy roll draped over the front edge, the corner near the pillows flipped back. One outline around the whole."""
+    WHITE, SHADE, LIT = (234, 232, 227, 255), (200, 198, 194, 255), (250, 249, 246, 255)
+    rng = np.random.default_rng(11)
+    sb = S_BACK + 0.04
+    puffs = []
+    for row, sk in enumerate(np.linspace(sb, S_LOW - 0.03, 3)):
+        for X in np.arange(X0 + 40 + (row % 2) * 28, 410, 58):
+            puffs.append((X + rng.uniform(-8, 8), Y_LM - 14 - row * 2 + rng.uniform(-3, 3), sk, 38 + rng.uniform(-4, 6), 17 + rng.uniform(0, 5)))
+    for X in (X0 + 45, 255, 320, 390):                                  # the roll over the front edge
+        puffs.append((X + rng.uniform(-6, 6), Y_LM + 14, S_LOW + 0.005, 40 + rng.uniform(-4, 6), 18))
+    puffs += [(425, Y_LM - 24, sb + 0.10, 28, 14), (440, Y_LM - 18, sb + 0.17, 26, 13)]   # flipped-back corner
+
+    def box(p, grow, k=1.0, dy=0.0):
+        X, Y, sk, rx, ry = p
+        cx, cy = P(X, Y, sk)
+        rx, ry = rx * sk * SS * k, ry * sk * SS * k
+        return (cx - rx - grow, cy - ry - grow + dy * ry, cx + rx + grow, cy + ry + grow + dy * ry)
+
+    for p in puffs:                                                      # silhouette outline only
+        d.ellipse(box(p, 2 * SS), fill=INK)
+    for p in puffs:
+        d.ellipse(box(p, 0), fill=SHADE)
+    for p in puffs:
+        d.ellipse(box(p, 0, 0.92, -0.12), fill=WHITE)
+    for p in puffs:
+        d.ellipse(box(p, 0, 0.5, -0.45), fill=LIT)
 
 
 # Drawing order = what stands in front of what, seen from the camera on the left:
@@ -263,13 +274,15 @@ small = im.resize((1672, 941), Image.LANCZOS)
 orig = np.asarray(Image.open("room_orig.png").convert("RGB"), float)
 sm = np.asarray(small).astype(float)
 mat_px = (sm[..., 3] > 0) & (np.abs(sm[..., 0] - sm[..., 1]) < 8) & (sm[..., 2] - sm[..., 1] < 12) & (sm[..., :3].mean(-1) > 85) & (sm[..., 0] < 160)
-for (ya, yb), src in (((Y_TM - 2, Y_TR), (1080, 555, 1555, 598)), ((Y_LM - 40, Y_LR), (1080, 555, 1555, 640))):
+for (ya, yb), src, soft in (((Y_TM - 2, Y_TR), (1080, 600, 1555, 640), 0.35), ((Y_LM - 40, Y_LR), (1080, 555, 1555, 640), 1.0)):
     x0r, y0r = P(X0, ya, S_BACK)[0] / SS, P(X0, ya, S_LOW)[1] / SS
     x1r, y1r = P(X1, yb, S_LOW)[0] / SS, P(X1, yb, S_LOW)[1] / SS
     x0r, y0r, x1r, y1r = int(x0r), int(min(y0r, P(X0, ya, S_BACK)[1] / SS)), int(x1r) + 1, int(y1r) + 1
     tex = orig[src[1]:src[3], src[0]:src[2]].mean(-1)
     tex = np.asarray(Image.fromarray(tex.astype(np.uint8)).resize((x1r - x0r, y1r - y0r), Image.BICUBIC), float)
-    shade = np.clip(tex / np.median(tex), 0.78, 1.2)                                # soft folds, relative to the average
+    from scipy.ndimage import gaussian_filter
+    tex = gaussian_filter(tex, 1.5)
+    shade = 1 + (np.clip(tex / np.median(tex), 0.78, 1.2) - 1) * soft                # soft folds, relative to the average
     box = mat_px[y0r:y1r, x0r:x1r]
     sm[y0r:y1r, x0r:x1r, :3][box] *= shade[box][:, None]
 base = Image.fromarray(np.clip(sm, 0, 255).astype(np.uint8), "RGBA")
