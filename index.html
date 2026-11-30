@@ -309,19 +309,20 @@
   let dragging = false, dragY = 0, dragStartHand = 0;
   const motes = Array.from({ length: 70 }, () => ({ u: Math.random(), v: Math.random(), s: Math.random() }));
 
-  function drawCord(t) {
-    if (!dragging && tug >= 0) hand = handAtRelease * Math.exp(-(t - tug) * 7);          // springs back when let go
-    const sway = dragging || tug < 0 ? 0 : Math.sin((t - tug) * 9) * Math.exp(-(t - tug) * 2.5) * 1.6;
-    const top = 98, bottom = 168 + hand, beads = (wind * 40) % 2;                         // the beads run with the chain
-    for (let y = top + beads; y < bottom; y += 2) {
-      const px = Math.round(141 + sway * (y - top) / (bottom - top));
-      g.fillStyle = night > 0.5 ? "#2b2a3c" : "#4a4250";
-      g.fillRect(px, Math.round(y), 1, 1);
+  function drawCord(t) {                                    // bead-chain loop: fixed length, beads roll along it
+    if (!dragging && tug >= 0) hand = handAtRelease * Math.exp(-(t - tug) * 7);
+    const sway = dragging || tug < 0 ? 0 : Math.sin((t - tug) * 9) * Math.exp(-(t - tug) * 2.5);
+    const top = 96, bottom = 196;                            // on the room's 2-px grid
+    const roll = Math.round(wind * 20) * 2;                  // beads move a whole grid step at a time
+    const bead = night > 0.5 ? "#55597a" : "#c7b3a6", link = night > 0.5 ? "#3a3d55" : "#a58f84";
+    for (const [k, x] of [[1, 140], [-1, 144]]) {            // the two strands roll opposite ways
+      const sx = x + Math.round(sway) * 2;
+      g.fillStyle = link; g.fillRect(sx, top, 1, bottom - top);
+      for (let y = top; y < bottom; y += 2) {
+        if ((((y - top + roll * k) % 4) + 4) % 4 === 0) { g.fillStyle = bead; g.fillRect(sx - 0.5 | 0, y, 2, 2); }
+      }
     }
-    const px = Math.round(141 + sway);
-    g.fillStyle = "#1d1822"; g.fillRect(px - 1, bottom, 3, 5);
-    g.fillStyle = night > 0.5 ? "#4a4866" : "#8a7c84"; g.fillRect(px - 1, bottom, 1, 4);
-    if (keyboard) { g.fillStyle = "#ffe9b0"; g.fillRect(px - 1, bottom, 3, 5); }
+    g.fillStyle = bead; g.fillRect(140 + Math.round(sway) * 2, bottom, 6, 2);   // the loop at the bottom
   }
 
   function frame(ms) {
