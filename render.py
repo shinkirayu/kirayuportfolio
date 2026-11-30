@@ -69,7 +69,6 @@ lit = (b > g + 0.13) & (b > 0.35) & (np.maximum(footprint("monitor_display"), fo
 lit = (gaussian_filter(lit.astype(float), 0.6) * lit)[..., None]
 
 floor_quad = [(500, 720), (860, 704), (1440, 941), (840, 941)]     # sun patch past the desk (page = /2)
-wall_quad = [(870, 250), (1065, 340), (1065, 640), (870, 560)]
 beam = poly([(60, 130), (268, 200), (1440, 941), (840, 941)], 22)[..., None]
 
 
@@ -105,9 +104,9 @@ sheer = (half("parts/sheer.png", "L") * bare)[..., None]          # see-through 
 def light_shape(mode):
     """Sun or moon patch on the floor and back wall: solid with the blind up, striped through the sheer bands, none closed."""
     if mode == "open":
-        return np.maximum(poly(floor_quad, 1.5), poly(wall_quad, 1.5) * 0.8)[..., None]
+        return poly(floor_quad, 1.5)[..., None]              # floor only: the rack blocks the light from the back wall
     if mode == "striped":
-        return np.maximum(stripes(floor_quad, 6), stripes(wall_quad, 6) * 0.8)[..., None]
+        return stripes(floor_quad, 6)[..., None]
     return np.zeros((H, W, 1))
 
 
