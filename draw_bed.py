@@ -10,8 +10,8 @@ from PIL import Image, ImageDraw
 
 SS = 3
 FLOOR = 272
-X0, X1 = 180, 600                        # bed ends (left end nearer the camera's side, right end by the right wall)
-S_BACK, S_TOP, S_LOW = 1.005, 1.10, 1.18  # back edge, front of the twin top bunk, front of the deeper full lower bunk
+X0, X1 = 160, 580                        # bed ends: the near-right corner just fits in the picture
+S_BACK, S_TOP, S_LOW = 1.005, 1.16, 1.30  # back edge, front of the twin top bunk, front of the much deeper full lower bunk
 TUBE = 14                                # tube thickness, room units
 Y_LOOP = -55                             # top of the loops
 Y_TM, Y_TMB = -18, 20                     # top mattress: top, bottom
