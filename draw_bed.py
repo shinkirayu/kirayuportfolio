@@ -171,9 +171,9 @@ def lean_pillow(cx, by, w, h, lean, base, light, dark):
 
 def pillows():
     """Three white pillows leaning back against the ladder end of the lower bunk, overlapping like in the reference."""
-    for x, sk, lean, h in ((470, S_BACK + 0.05, 10, 52), (520, S_BACK + 0.09, 12, 56), (560, S_BACK + 0.13, 8, 48)):
+    for x, sk, lean, h in ((478, S_BACK + 0.05, 8, 46), (540, S_BACK + 0.14, 8, 42)):   # two pillows, clearly apart
         cx, by = P(x, Y_LM + 2, sk)
-        lean_pillow(cx, by, 62 * sk * SS, h * sk * SS, lean * SS, (222, 220, 216, 255), (244, 243, 240, 255), (184, 182, 182, 255))
+        lean_pillow(cx, by, 72 * sk * SS, h * sk * SS, lean * SS, (226, 224, 220, 255), (246, 245, 242, 255), (176, 174, 176, 255))
 
 
 def puffy(cx, cy, w, h, base, light, dark, ears=0.35, bumps=0.0, seed=1):
@@ -225,7 +225,6 @@ footboard(X1)
 mattress(Y_LM, Y_LMB, S_LOW, Y_LR)
 mattress(Y_TM, Y_TMB, S_TOP, Y_TR)
 end_frame(X1)                                   # right end's loop, middle tube and rungs
-duvet()                                         # on the lower bunk, in front of the far end
 pillows()
 rail = [(300, Y_TMB)] + [(300 + 12 * (1 - np.cos(a * np.pi / 2)), -62 + 12 * (1 - np.sin(a * np.pi / 2))) for a in np.linspace(0, 1, 6)]
 rail += [(530 - 12 * (1 - np.sin(a * np.pi / 2)), -62 + 12 * (1 - np.cos(a * np.pi / 2))) for a in np.linspace(0, 1, 6)] + [(530, Y_TMB)]
