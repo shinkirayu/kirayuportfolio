@@ -313,23 +313,50 @@
   const chain = Object.assign(document.createElement("canvas"), { width: W, height: H });
   const front = Object.assign(document.createElement("canvas"), { width: W, height: H });
   { const f = front.getContext("2d"); f.fillStyle = "#000"; for (const [y, x0, x1] of HOVER.computer.runs) f.fillRect(x0, y, x1 - x0, 1); }
-  function drawCord(t) {                                    // bead-chain loop: beads roll along it, the loop gives a little
-    if (!dragging && tug >= 0) hand = handAtRelease * Math.exp(-(t - tug) * 7);
-    const sway = dragging || tug < 0 ? 0 : Math.sin((t - tug) * 9) * Math.exp(-(t - tug) * 2.5);
-    const give = Math.round(Math.max(-3, Math.min(5, hand / 4))) * 2;         // a bit of pull, on the 2-px grid
-    const top = 96, bottom = 258 + give;
-    const roll = Math.round(wind * 20) * 2;                  // beads move a whole grid step at a time
-    const bead = night > 0.5 ? "#55597a" : "#c7b3a6", link = night > 0.5 ? "#3a3d55" : "#a58f84";
-    const c = chain.getContext("2d");
-    c.globalCompositeOperation = "source-over"; c.clearRect(0, 0, W, H);
-    for (const [k, x] of [[1, 140], [-1, 144]]) {            // the two strands roll opposite ways
-      const sx = x + Math.round(sway) * 2;
-      c.fillStyle = link; c.fillRect(sx, top, 1, bottom - top);
-      for (let y = top; y < bottom; y += 2) {
-        if ((((y - top + roll * k) % 4) + 4) % 4 === 0) { c.fillStyle = bead; c.fillRect(sx - 0.5 | 0, y, 2, 2); }
+  // ---- the bead chain is a rope: hangs from the roller, follows your hand anywhere, drops and swings when let go ----
+  const ANCHOR = [142, 104], N = 24, SEG = 6.5;           // starts just under the roller casing
+  const rope = Array.from({ length: N + 1 }, (_, i) => ({ x: ANCHOR[0], y: ANCHOR[1] + i * SEG, px: ANCHOR[0], py: ANCHOR[1] + i * SEG }));
+  let grip = null;                                          // where the hand holds the end of the chain (canvas px)
+  let ropeMoving = false;
+  function stepRope() {
+    let motion = 0;
+    for (const p of rope.slice(1)) {                       // verlet: keep velocity, add gravity, a little air drag
+      const vx = (p.x - p.px) * 0.985, vy = (p.y - p.py) * 0.985;
+      p.px = p.x; p.py = p.y; p.x += vx; p.y += vy + 0.35;
+      motion += Math.abs(vx) + Math.abs(vy);
+    }
+    if (grip) { const e = rope[N]; e.x = grip[0]; e.y = grip[1]; }
+    for (let k = 0; k < 12; k++) {                         // keep every link its length
+      rope[0].x = ANCHOR[0]; rope[0].y = ANCHOR[1];
+      for (let i = 0; i < N; i++) {
+        const a = rope[i], b = rope[i + 1], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, f = (d - SEG) / d / 2;
+        if (i > 0) { a.x += dx * f; a.y += dy * f; } else { b.x -= dx * f * 2; b.y -= dy * f * 2; continue; }
+        if (!(grip && i + 1 === N)) { b.x -= dx * f; b.y -= dy * f; }
       }
     }
-    c.fillStyle = bead; c.fillRect(140 + Math.round(sway) * 2, bottom, 6, 2);   // the loop at the bottom
+    ropeMoving = !!grip || motion > 0.05;
+  }
+  function drawCord(t) {
+    stepRope();
+    const roll = Math.round(wind * 20) * 2;                 // beads move a whole grid step at a time
+    const bead = night > 0.5 ? "#4d5170" : "#b19c90", link = night > 0.5 ? "#34374d" : "#8e7a72";
+    const c = chain.getContext("2d");
+    c.globalCompositeOperation = "source-over"; c.clearRect(0, 0, W, H);
+    for (const [k, off] of [[1, -2], [-1, 2]]) {             // two strands, rolling opposite ways
+      let along = 0;
+      for (let i = 0; i < N; i++) {
+        const a = rope[i], b = rope[i + 1], len = Math.hypot(b.x - a.x, b.y - a.y);
+        for (let s = 0; s < len; s += 1) {
+          const u = s / len, x = a.x + (b.x - a.x) * u + off, y = a.y + (b.y - a.y) * u;
+          const gx = Math.round(x / 2) * 2, gy = Math.round(y / 2) * 2;               // on the room's 2-px grid
+          const isBead = ((Math.round((along + s) / 2) * 2 + roll * k) % 4 + 4) % 4 === 0;
+          c.fillStyle = isBead ? bead : link; c.fillRect(gx, gy, isBead ? 2 : 1, isBead ? 2 : 1);
+        }
+        along += len;
+      }
+    }
+    const e = rope[N];
+    c.fillStyle = bead; c.fillRect(Math.round(e.x / 2) * 2 - 2, Math.round(e.y / 2) * 2, 6, 2);   // the loop at the bottom
     c.globalCompositeOperation = "destination-out"; c.drawImage(front, 0, 0);
     g.drawImage(chain, 0, 0);
   }
@@ -389,7 +416,7 @@
       g.fillRect(Math.round(x), Math.round(y), 1, 1);
     }
     drawCord(t);
-    if (!reduced || hovered || switching || panning || dragging || winding || nightStart >= 0 || (tug >= 0 && t - tug < 2)) requestAnimationFrame(frame);
+    if (!reduced || ropeMoving || hovered || switching || panning || dragging || winding || nightStart >= 0 || (tug >= 0 && t - tug < 2)) requestAnimationFrame(frame);
     else running = false;
   }
   let running = false, ready = false;
@@ -430,7 +457,7 @@
   cord.addEventListener("blur", () => { keyboard = false; kick(); });
   cord.addEventListener("pointerdown", (e) => {
     keyboard = false; e.preventDefault();                     // no focus box when using the mouse
-    dragging = true; dragY = e.clientY; dragStartHand = hand;
+    dragging = true; dragY = e.clientY; dragStartHand = hand; grip = pointerCanvas(e);
     cord.setPointerCapture(e.pointerId); cord.classList.add("dragging"); kick();
   });
   cord.addEventListener("pointermove", (e) => {
@@ -441,13 +468,21 @@
     // at the ends the chain locks: the handle only moves as far as the chain really moved
     hand = Math.min(40, Math.max(-25, hand + (goal - windGoal) * PX_PER_WIND));
     windGoal = goal;
+    grip = pointerCanvas(e);
     describe(); kick();
   });
   const release = () => {
     if (!dragging) return;
     dragging = false; cord.classList.remove("dragging");
-    tug = performance.now() / 1000; handAtRelease = hand; kick();
+    tug = performance.now() / 1000; handAtRelease = hand; grip = null; kick();
   };
+  function pointerCanvas(e) {                                // pointer in canvas px; the chain can't reach past its length
+    const r = document.querySelector("canvas").getBoundingClientRect();
+    let x = (e.clientX - r.left) * W / r.width, y = (e.clientY - r.top) * H / r.height;
+    const dx = x - ANCHOR[0], dy = y - ANCHOR[1], d = Math.hypot(dx, dy), max = N * SEG;
+    if (d > max) { x = ANCHOR[0] + dx / d * max; y = ANCHOR[1] + dy / d * max; }
+    return [x, y];
+  }
   cord.addEventListener("pointerup", release);
   cord.addEventListener("pointercancel", release);
   cord.addEventListener("keydown", (e) => {                   // keyboard: arrows pull a little, Home/End all the way
