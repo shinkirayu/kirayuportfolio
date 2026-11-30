@@ -13,12 +13,12 @@ FLOOR = 272
 X0, X1 = 180, 600                        # bed ends (left end nearer the camera's side, right end by the right wall)
 S_BACK, S_TOP, S_LOW = 1.005, 1.10, 1.18  # back edge, front of the twin top bunk, front of the deeper full lower bunk
 TUBE = 14                                # tube thickness, room units
-Y_LOOP = -100                            # top of the loops
-Y_TM, Y_TMB = -58, -14                   # top mattress: top, bottom
-Y_TR = 0                                 # bottom of the top bunk's steel rail
+Y_LOOP = -55                             # top of the loops
+Y_TM, Y_TMB = -18, 20                     # top mattress: top, bottom
+Y_TR = 27                                 # bottom of the top bunk's steel rail
 Y_C = 62                                 # height of the C-curve's horizontal run
-Y_LM, Y_LMB = 150, 205                   # lower mattress: top, bottom
-Y_LR = 220                               # bottom of the lower bunk's steel rail
+Y_LM, Y_LMB = 165, 213                   # lower mattress: top, bottom
+Y_LR = 221                               # bottom of the lower bunk's steel rail
 R_Y, R_S = 22, 0.022                     # corner radius (in height, in depth)
 
 INK, TUBE_C, TUBE_HI = (7, 6, 11, 255), (28, 27, 35, 255), (96, 94, 112, 255)
@@ -75,7 +75,7 @@ def end_frame(X):
         path.append((ya + (yb - ya) * a, S_TOP + (S_LOW - S_TOP) * t))
     path += [(FLOOR, S_LOW)]
     tube([(X, y, s) for y, s in path])
-    for y in (22, Y_C + 34, Y_C + 70):                                  # ladder rungs
+    for y in (62, 98, 134):                                  # ladder rungs
         a = min(1, max(0, (y - (Y_TR + 6)) / (Y_LM - 10 - Y_TR - 6)))
         front = S_TOP + (S_LOW - S_TOP) * a * a * (3 - 2 * a)
         tube([(X, y, S_BACK + 0.004), (X, y, front - 0.004)], TUBE * 0.75)
@@ -108,10 +108,10 @@ back_post(X1)                                   # right back post: behind both m
 mattress(Y_LM, Y_LMB, S_LOW, Y_LR)
 mattress(Y_TM, Y_TMB, S_TOP, Y_TR)
 end_frame(X1)                                   # right end's loop, front tube and rungs
-for y in (-96, -70):                            # guard rail: two bars between two posts, like the photo
+for y in (-50, -38):                            # guard rail: two bars between two posts, like the photo
     tube([(300, y, S_TOP), (530, y, S_TOP)], TUBE * 0.7)
 for x in (300, 530):
-    tube([(x, Y_TMB, S_TOP), (x, -96, S_TOP)], TUBE * 0.7)
+    tube([(x, Y_TMB, S_TOP), (x, -50, S_TOP)], TUBE * 0.7)
 back_post(X0)                                   # the left end is nearest the camera: all of it in front
 end_frame(X0)
 
