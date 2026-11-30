@@ -321,17 +321,19 @@
   function stepRope() {
     let motion = 0;
     for (const p of rope.slice(1)) {                       // verlet: keep velocity, add gravity, a little air drag
-      const vx = (p.x - p.px) * 0.9, vy = (p.y - p.py) * 0.9;     // heavy damping: a gentle sway
+      const vx = (p.x - p.px) * 0.96, vy = (p.y - p.py) * 0.96;   // light air drag: it swings, then settles
       p.px = p.x; p.py = p.y; p.x += vx; p.y += vy + 0.35;
       motion += Math.abs(vx) + Math.abs(vy);
     }
-    if (grip) { const e = rope[N]; e.x = grip[0]; e.y = grip[1]; }
+    const held = grip ? grip.i : -1;                        // the link being held stays in the hand
+    if (grip) { rope[held].x = grip.x; rope[held].y = grip.y; }
     for (let k = 0; k < 12; k++) {                         // keep every link its length
       rope[0].x = ANCHOR[0]; rope[0].y = ANCHOR[1];
       for (let i = 0; i < N; i++) {
         const a = rope[i], b = rope[i + 1], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, f = (d - SEG) / d / 2;
         if (i > 0) { a.x += dx * f; a.y += dy * f; } else { b.x -= dx * f * 2; b.y -= dy * f * 2; continue; }
-        if (!(grip && i + 1 === N)) { b.x -= dx * f; b.y -= dy * f; }
+        if (i === held) { b.x -= dx * f; b.y -= dy * f; a.x += dx * f; a.y += dy * f; continue; }
+        if (i + 1 !== held) { b.x -= dx * f; b.y -= dy * f; } else { a.x += dx * f; a.y += dy * f; }
       }
     }
     ropeMoving = !!grip || motion > 0.05;
@@ -457,7 +459,11 @@
   cord.addEventListener("blur", () => { keyboard = false; kick(); });
   cord.addEventListener("pointerdown", (e) => {
     keyboard = false; e.preventDefault();                     // no focus box when using the mouse
-    dragging = true; dragY = e.clientY; dragStartHand = hand; grabFrom = pointerCanvas(e); grabEnd = [rope[N].x, rope[N].y]; grip = grabEnd.slice();
+    dragging = true; dragY = e.clientY; dragStartHand = hand; grabFrom = pointerCanvas(e);
+    let best = 1;                                            // hold the link nearest the cursor, not always the bottom
+    for (let i = 1; i <= N; i++) if (Math.hypot(rope[i].x - grabFrom[0], rope[i].y - grabFrom[1]) <
+                                     Math.hypot(rope[best].x - grabFrom[0], rope[best].y - grabFrom[1])) best = i;
+    grabEnd = [rope[best].x, rope[best].y]; grip = { i: best, x: grabEnd[0], y: grabEnd[1] };
     cord.setPointerCapture(e.pointerId); cord.classList.add("dragging"); kick();
   });
   cord.addEventListener("pointermove", (e) => {
@@ -469,7 +475,8 @@
     hand = Math.min(40, Math.max(-25, hand + (goal - windGoal) * PX_PER_WIND));
     windGoal = goal;
     const now = pointerCanvas(e);                              // the end moves by how far the hand moved,
-    grip = reach(grabEnd[0] + now[0] - grabFrom[0], grabEnd[1] + now[1] - grabFrom[1]);   // wherever the chain was grabbed
+    const [rx, ry] = reach(grabEnd[0] + now[0] - grabFrom[0], grabEnd[1] + now[1] - grabFrom[1], grip.i);
+    grip.x = rx; grip.y = ry;                                // the held link follows the hand; the rest bends and hangs
     describe(); kick();
   });
   const release = () => {
@@ -482,9 +489,9 @@
     const r = document.querySelector("canvas").getBoundingClientRect();
     return [(e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height];
   }
-  function reach(x, y) {                                     // the chain can't reach past its length
-    x = ANCHOR[0] + Math.max(-8, Math.min(8, x - ANCHOR[0]));   // mostly straight down, so pulling rolls the blind
-    const dx = x - ANCHOR[0], dy = y - ANCHOR[1], d = Math.hypot(dx, dy), max = N * SEG;
+  function reach(x, y, i) {                                  // the held link can't reach past the chain above it
+    x = ANCHOR[0] + Math.max(-60, Math.min(60, x - ANCHOR[0]));
+    const dx = x - ANCHOR[0], dy = y - ANCHOR[1], d = Math.hypot(dx, dy), max = i * SEG;
     if (d > max) { x = ANCHOR[0] + dx / d * max; y = ANCHOR[1] + dy / d * max; }
     return [x, y];
   }
