@@ -180,35 +180,31 @@
   }
 
   // ---- hover: things you can click get a white outline and a label, like in Until Then ----------------------------
+  const SHOW_LABELS = false;                                  // labels hidden for now
   const targets = [
-    { name: "Computer", mask: "out/occ_hover_computer.png", action: () => {} },     // future functions go in action
-    { name: "PC", mask: "out/occ_hover_pc.png", action: () => {} },
-    { name: "Light switch", box: [0, 182, 18, 22] },
+    { name: "Computer", data: "computer", action: () => {} },  // desk + PC; future functions go in action
+    { name: "Light switch" },
   ];
   for (const tg of targets) {
-    if (!tg.mask) continue;
-    const data = HOVER[tg.mask.includes("_pc") ? "pc" : "computer"];
+    if (!tg.data) continue;
+    const data = HOVER[tg.data];
     const rows = {};
     for (const [y, x0, x1] of data.runs) (rows[y] ||= []).push([x0, x1]);
     tg.hit = (px, py) => (rows[py] || []).some(([x0, x1]) => px >= x0 && px < x1);
     tg.label = data.label;
-    const shape = Object.assign(document.createElement("canvas"), { width: W, height: H }), sx = shape.getContext("2d");
-    sx.fillStyle = "#000";
-    for (const [y, x0, x1] of data.runs) sx.fillRect(x0, y, x1 - x0, 1);
     const edge = Object.assign(document.createElement("canvas"), { width: W, height: H }), e = edge.getContext("2d");
-    for (const [dx, dy] of [[-2, 0], [2, 0], [0, -2], [0, 2]]) e.drawImage(shape, dx, dy);   // 1 art-pixel outline
-    e.globalCompositeOperation = "destination-out"; e.drawImage(shape, 0, 0);
-    e.globalCompositeOperation = "source-in"; e.fillStyle = "#fff8e8"; e.fillRect(0, 0, W, H);
+    e.fillStyle = "#fff8e8";
+    for (const [y, x0, x1] of data.edge) e.fillRect(x0, y, x1 - x0, 1);
     tg.edge = edge;
   }
-  targets[2].hit = (px, py) => px >= 0 && px < 18 && py >= 182 && py < 204;
-  targets[2].label = [9, 172];
+  targets[1].hit = (px, py) => px >= 0 && px < 18 && py >= 182 && py < 204;
+  targets[1].label = [9, 172];
   let hovered = null;
   function pick(e) {
     const r = document.querySelector("canvas").getBoundingClientRect();
     const px = Math.floor((e.clientX - r.left) * W / r.width), py = Math.floor((e.clientY - r.top) * H / r.height);
     let found = null;
-    if (px >= 0 && py >= 0 && px < W && py < H) for (const tg of [targets[2], targets[1], targets[0]]) if (tg.hit && tg.hit(px, py)) { found = tg; break; }
+    if (px >= 0 && py >= 0 && px < W && py < H) for (const tg of [targets[1], targets[0]]) if (tg.hit && tg.hit(px, py)) { found = tg; break; }
     if (found !== hovered) { hovered = found; main.classList.toggle("pointing", !!found); kick(); }
   }
   function drawHover(t) {
@@ -216,8 +212,15 @@
     const pulse = 0.65 + 0.35 * Math.sin(t * 5);
     g.save(); g.globalAlpha = pulse;
     if (hovered.edge) g.drawImage(hovered.edge, 0, 0);
-    else { g.strokeStyle = "#fff8e8"; g.lineWidth = 2; g.strokeRect(-1, 181, 21, 25); }
+    else {                                                    // light only the switch plates' own edges
+      g.fillStyle = "#fff8e8";
+      for (const [x0, x1] of [[0, 8], [8, 17]]) {
+        g.fillRect(x0, 185, x1 - x0, 1); g.fillRect(x0, 203, x1 - x0, 1);
+        g.fillRect(x0, 185, 1, 19); g.fillRect(x1 - 1, 185, 1, 19);
+      }
+    }
     g.restore();
+    if (!SHOW_LABELS) return;
     g.save();                                                 // label: a small dark tag with a pointer
     g.font = "bold 10px monospace";
     const [lx, ly] = hovered.label, w = g.measureText(hovered.name).width + 10;

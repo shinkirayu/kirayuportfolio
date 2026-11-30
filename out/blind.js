@@ -1,1 +1,1 @@
-const BLIND_COLOURS = {"day": {"front": [22, 24, 31], "back": [43, 47, 54], "rail": [69, 56, 63], "edge": [17, 19, 25]}, "night": {"front": [4, 11, 26], "back": [5, 13, 30], "rail": [21, 28, 52], "edge": [3, 9, 21]}};
+const BLIND_COLOURS = {"day": {"front": [22, 24, 31], "back": [43, 46, 54], "rail": [69, 56, 63], "edge": [17, 19, 25]}, "night": {"front": [4, 11, 26], "back": [5, 13, 30], "rail": [21, 28, 52], "edge": [3, 9, 21]}};

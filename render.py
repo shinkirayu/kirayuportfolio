@@ -203,7 +203,16 @@ def veil(c, outside, fabric, frame):
     return c * (1 - m) + (np.array(frame) * 0.78 + np.array(fabric) * 0.22) * m
 
 
-DAY_VIEW, NIGHT_VIEW = view(False), view(True)
+def on_grid(v):
+    """The outside view on the room's pixel grid (2 page pixels per art pixel), like everything else."""
+    h, w = v.shape[0] // 2 * 2, v.shape[1] // 2 * 2
+    small = v[:h, :w].reshape(h // 2, 2, w // 2, 2, 3).mean((1, 3))
+    out = v.copy()
+    out[:h, :w] = small.repeat(2, 0).repeat(2, 1)
+    return out
+
+
+DAY_VIEW, NIGHT_VIEW = on_grid(view(False)), on_grid(view(True))
 
 
 def day(source, mode):
@@ -342,17 +351,26 @@ furniture("hover_pc", "pc")
 print("wrote out/occ_hover_computer.png out/occ_hover_pc.png")
 
 # ---------------------------------------------------------------- hover areas as data (local files can't be read back by the page)
-hover = {}
-for name, pieces in (("computer", ("desk", "monitor_display", "keyboard", "mouse", "desk_microphone", "mug", "bmo")), ("pc", ("pc",))):
-    m = np.maximum.reduce([footprint(p) for p in pieces]) > 0.5
-    runs = []
+from scipy.ndimage import binary_fill_holes, binary_dilation
+
+
+def runs_of(m):
+    out = []
     for y in range(H):
         xs = np.nonzero(m[y])[0]
         if len(xs):
             cut = np.nonzero(np.diff(xs) > 1)[0]
             for a, b in zip(np.r_[0, cut + 1], np.r_[cut, len(xs) - 1]):
-                runs.append([int(y), int(xs[a]), int(xs[b]) + 1])
+                out.append([int(y), int(xs[a]), int(xs[b]) + 1])
+    return out
+
+
+hover = {}
+chair = footprint("chair") > 0.5
+for name, pieces in (("computer", ("desk", "pc", "monitor_display", "keyboard", "mouse", "desk_microphone", "mug", "bmo")),):
+    m = binary_fill_holes(np.maximum.reduce([footprint(p) for p in pieces]) > 0.5)        # outer silhouette only
+    edge = binary_dilation(m, iterations=2) & ~m & ~chair                                 # 1 art-pixel line, behind the chair
     ys, xs = np.nonzero(m)
-    hover[name] = {"runs": runs, "label": [int((xs.min() + xs.max()) / 2), int(ys.min()) - 8]}
+    hover[name] = {"runs": runs_of(m & ~chair), "edge": runs_of(edge), "label": [int((xs.min() + xs.max()) / 2), int(ys.min()) - 8]}
 open("out/hover.js", "w").write("const HOVER = " + _json.dumps(hover) + ";" + chr(10))
 print("wrote out/hover.js")

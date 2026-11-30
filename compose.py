@@ -5,7 +5,10 @@ from PIL import Image, ImageFilter
 import pixelate
 
 bg = pixelate.background(Image.open("parts/background.png"))
-bg.paste(Image.open("parts/background.png").convert("RGB").crop((0, 360, 40, 416)), (0, 360))   # keep the light switch crisp, as drawn
+SWITCH = Image.open("parts/background.png").convert("RGB").crop((0, 360, 40, 416))
+sw = SWITCH.resize((10, 14), Image.BOX).quantize(6, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
+SWITCH = sw.convert("RGB").resize((40, 56), Image.NEAREST)   # the light switch: on the grid, 6 colours, crisp
+bg.paste(SWITCH, (0, 360))
 bg.save("parts/background_px.png")
 room = bg.convert("RGBA")
 for p in json.load(open("layout.json", encoding="utf-8"))["pieces"]:
@@ -25,6 +28,6 @@ for p in json.load(open("layout.json", encoding="utf-8"))["pieces"]:
     layer.paste(piece, (x, y))                        # paste, not alpha_composite: allows pieces partly off-screen
     room.alpha_composite(layer)
 final = pixelate.grid(room.convert("RGB"))
-final.paste(room.convert("RGB").crop((0, 360, 40, 416)), (0, 360))     # the switch again, after the grid pass
+final.paste(SWITCH, (0, 360))                                          # the switch again, after the grid pass
 final.save("room.png")
 print("wrote room.png on a", room.width // pixelate.CELL, "x", room.height // pixelate.CELL, "grid")
