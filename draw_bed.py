@@ -9,13 +9,14 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 SS = 3
+DROP = 6                                  # lowers the bed on screen, room pixels
 FLOOR = 272
 X0, X1 = 160, 580                        # bed ends: the near-right corner just fits in the picture
 S_BACK, S_TOP, S_LOW = 1.005, 1.16, 1.30  # back edge, front of the twin top bunk, front of the much deeper full lower bunk
 TUBE = 14                                # tube thickness, room units
 Y_LOOP = -55                             # top of the loops
 Y_TM, Y_TMB = -18, 20                     # top mattress: top, bottom
-Y_TR = 27                                 # bottom of the top bunk's steel rail
+Y_TR = 37                                 # bottom of the top bunk's steel rail
 Y_C = 62                                 # height of the C-curve's horizontal run
 Y_LM, Y_LMB = 165, 213                   # lower mattress: top, bottom
 Y_LR = 221                               # bottom of the lower bunk's steel rail
@@ -309,6 +310,6 @@ small.crop((x0, y0, x1, y1)).save("parts/bed.png")
 layout = json.load(open("layout.json", encoding="utf-8"))
 for p in layout["pieces"]:
     if p["name"] == "bed":                      # keep its place in the drawing order
-        p.update(file="bed.png", x=x0, y=y0)
+        p.update(file="bed.png", x=x0, y=y0 + DROP)
 json.dump(layout, open("layout.json", "w", encoding="utf-8"), indent=2)
 print(f"parts/bed.png {x1 - x0}x{y1 - y0} at {x0},{y0}")
