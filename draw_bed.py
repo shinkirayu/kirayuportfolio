@@ -83,13 +83,12 @@ def end_frame(X):
     loop += [(Y_LOOP, S_TOP - R_S)]
     loop += corner(Y_LOOP, S_TOP - R_S, Y_LOOP + R_Y, S_TOP, first="s")[1:]
     loop += [(Y_TR + 8, S_TOP)]                                        # front leg stops under the top bunk, capped
+    if X == X1:                                                        # far end: its back is hidden by the top mattress
+        loop = [p for p in loop if not (p[1] < S_TOP - 0.05 and p[0] > Y_TM - 36)]
     tube([(X, y, s) for y, s in loop])
     cx, cy = P(X, Y_TR + 8, S_TOP)
     r = TUBE * S_TOP * SS * 0.55
     d.ellipse((cx - r, cy - r * 0.5, cx + r, cy + r * 0.5), fill=TUBE_HI, outline=INK)
-    for k in (0.28, 0.52, 0.76):                                       # uprights inside the loop
-        sk = S_BACK + (S_TOP - S_BACK) * k
-        tube([(X, Y_LOOP + 3, sk), (X, Y_TM, sk)], TUBE * 0.6)
     ya, yb = Y_LM - 60, Y_LM                                           # middle tube: straight, then the C-curve
     mid = [(Y_TR, S_MID), (ya, S_MID)]
     for t in np.linspace(0, 1, 16)[1:]:
@@ -106,8 +105,9 @@ def mattress(ytop, ybot, s_front, rail_bottom):
     x0, x1 = X0 + 4, X1 - 4
     s0 = S_BACK + 0.008
     r = 9                                                    # corner rounding, room units
-    face([(x0, ytop, s0), (x1, ytop, s0), (x1, ytop, s_front), (x0, ytop, s_front)], MAT_TOP)          # top
-    face([(x0, ytop, s0), (x0, ytop, s_front), (x0, ybot, s_front), (x0, ybot, s0)], MAT_SIDE)         # left side
+    lift = 34 if ytop < 0 else 0                             # the top bunk is drawn seen a little from above, like the art
+    face([(x0, ytop - lift, s0), (x1, ytop - lift, s0), (x1, ytop, s_front), (x0, ytop, s_front)], MAT_TOP)   # top
+    face([(x0, ytop - lift, s0), (x0, ytop, s_front), (x0, ybot, s_front), (x0, ybot, s0)], MAT_SIDE)  # left side
     front = [(x0 + r, ytop, s_front), (x1 - r, ytop, s_front), (x1, ytop + r, s_front), (x1, ybot - r, s_front),
              (x1 - r, ybot, s_front), (x0 + r, ybot, s_front), (x0, ybot - r, s_front), (x0, ytop + r, s_front)]
     face(front, MAT_FRONT)
@@ -129,10 +129,10 @@ footboard(X1)
 mattress(Y_LM, Y_LMB, S_LOW, Y_LR)
 mattress(Y_TM, Y_TMB, S_TOP, Y_TR)
 end_frame(X1)                                   # right end's loop, middle tube and rungs
-for y in (-50, -38):                            # guard rail: two bars between two posts, like the photo
-    tube([(300, y, S_TOP), (530, y, S_TOP)], TUBE * 0.7)
-for x in (300, 530):
-    tube([(x, Y_TMB, S_TOP), (x, -50, S_TOP)], TUBE * 0.7)
+rail = [(300, Y_TMB)] + [(300 + 12 * (1 - np.cos(a * np.pi / 2)), -62 + 12 * (1 - np.sin(a * np.pi / 2))) for a in np.linspace(0, 1, 6)]
+rail += [(530 - 12 * (1 - np.sin(a * np.pi / 2)), -62 + 12 * (1 - np.cos(a * np.pi / 2))) for a in np.linspace(0, 1, 6)] + [(530, Y_TMB)]
+tube([(x, y, S_TOP) for x, y in rail], TUBE * 0.75)   # guard rail: one tube with rounded corners
+tube([(300, -44, S_TOP), (530, -44, S_TOP)], TUBE * 0.65)   # and a second bar inside it
 back_post(X0)                                   # the left end is nearest the camera: all of it in front
 footboard(X0)
 end_frame(X0)
