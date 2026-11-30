@@ -223,27 +223,35 @@ def duvet():
 
 
 def duvet_unmade():
-    """A thick white duvet thrown back, one connected piece: a soft lumpy body over the middle of the lower bunk (not
-    reaching the left end), draped over the front edge, its far corner flipped back, with a few gentle billows."""
-    WHITE, SHADE, DEEP, LIT = (234, 232, 227, 255), (204, 202, 198, 255), (182, 180, 178, 255), (250, 249, 246, 255)
-    sb, sf = S_BACK + 0.05, S_LOW + 0.006
-    xl, xr = 255, 430
-    t = np.linspace(0, 1, 14)
-    back = [(xl + (xr - xl) * u, Y_LM - 16 - 5 * np.sin(u * np.pi * 3) ** 2, sb) for u in t]         # lumpy far edge
-    right = [(xr + 6, Y_LM - 12, sb + 0.10), (xr, Y_LM - 6, S_LOW - 0.04), (xr + 4, Y_LM + 2, sf)]
-    front = [(xr + 2, Y_LM + 26, sf), (xr - 60, Y_LM + 30, sf), (xl + 60, Y_LM + 27, sf), (xl, Y_LM + 22, sf)]
-    left = [(xl - 6, Y_LM - 2, sf), (xl - 8, Y_LM - 10, S_LOW - 0.06)]
-    face(back + right + front + left, WHITE)                                                        # one connected body
-    face([(xl - 4, Y_LM, sf), (xr, Y_LM + 2, sf), (xr + 2, Y_LM + 26, sf), (xr - 60, Y_LM + 30, sf),
-          (xl + 60, Y_LM + 27, sf), (xl, Y_LM + 22, sf)], SHADE)                                    # front drape, in shade
-    face([(xr - 30, Y_LM - 18, sb + 0.04), (xr + 6, Y_LM - 12, sb + 0.10), (xr - 8, Y_LM - 22, sb + 0.17)], LIT)  # flipped corner
-    for X, sk, w in ((300, sb + 0.06, 34), (360, sb + 0.13, 30), (320, S_LOW - 0.05, 40)):          # gentle billows
-        cx, cy = P(X, Y_LM - 12, sk)
-        rx, ry = w * sk * SS, 8 * sk * SS
+    """A big, messy white duvet just kicked off: one connected piece over most of the lower bunk (the left end stays
+    bare), a rumpled lumpy edge, a big corner flipped back, a twisted roll, and a draped front with uneven folds."""
+    WHITE, SHADE, DEEP, LIT = (234, 232, 227, 255), (204, 202, 198, 255), (178, 176, 174, 255), (250, 249, 246, 255)
+    sb, sf = S_BACK + 0.04, S_LOW + 0.006
+    xl, xr = 215, 455
+    rng = np.random.default_rng(3)
+    t = np.linspace(0, 1, 22)
+    back = [(xl + (xr - xl) * u, Y_LM - 18 - 9 * abs(np.sin(u * np.pi * 4.3 + 0.6)) - rng.uniform(0, 3), sb + 0.02 * np.sin(u * 7)) for u in t]
+    right = [(xr + 10, Y_LM - 14, sb + 0.12), (xr - 4, Y_LM - 4, S_LOW - 0.05), (xr + 8, Y_LM + 2, sf)]
+    front = [(xr + 4, Y_LM + 34, sf), (xr - 40, Y_LM + 28, sf), (xr - 85, Y_LM + 40, sf), (xl + 95, Y_LM + 30, sf),
+             (xl + 45, Y_LM + 38, sf), (xl + 6, Y_LM + 24, sf)]
+    left = [(xl - 10, Y_LM - 4, sf), (xl - 14, Y_LM - 14, S_LOW - 0.08), (xl - 4, Y_LM - 20, sb + 0.06)]
+    face(back + right + front + left, WHITE)                                                         # one connected body
+    face([(xl - 8, Y_LM, sf), (xr + 6, Y_LM + 2, sf)] + front, SHADE)                                # front drape in shade
+    face([(xr - 60, Y_LM - 22, sb + 0.03), (xr + 10, Y_LM - 14, sb + 0.12), (xr - 20, Y_LM - 30, sb + 0.20),
+          (xr - 70, Y_LM - 28, sb + 0.12)], LIT)                                                     # big flipped-back corner
+    d.line([P(xr - 60, Y_LM - 22, sb + 0.03), P(xr - 70, Y_LM - 28, sb + 0.12)], fill=DEEP, width=3 * SS)
+    # a twisted roll running diagonally across, where it was kicked back
+    roll = [(xl + 20, Y_LM - 10, S_LOW - 0.04), (xl + 80, Y_LM - 16, sb + 0.14), (xl + 150, Y_LM - 14, sb + 0.10),
+            (xr - 80, Y_LM - 20, sb + 0.08)]
+    d.line([P(*p) for p in roll], fill=DEEP, width=round(14 * SS), joint="curve")
+    d.line([P(x, y - 3, s) for x, y, s in roll], fill=LIT, width=round(8 * SS), joint="curve")
+    for X, sk, w in ((265, S_LOW - 0.04, 30), (340, sb + 0.05, 36), (395, S_LOW - 0.06, 28)):       # rumples
+        cx, cy = P(X, Y_LM - 10, sk)
+        rx, ry = w * sk * SS, 7 * sk * SS
         d.ellipse((cx - rx, cy - ry, cx + rx, cy + ry), fill=LIT)
-        d.arc((cx - rx, cy - ry, cx + rx, cy + ry * 1.8), 15, 165, fill=DEEP, width=2 * SS)
-    for x in (300, 375):                                                                            # soft folds in the drape
-        d.line([P(x, Y_LM + 4, sf), P(x + 6, Y_LM + 22, sf)], fill=DEEP, width=3 * SS)
+        d.arc((cx - rx, cy - ry, cx + rx, cy + ry * 2), 20, 160, fill=DEEP, width=2 * SS)
+    for x0_, x1_ in ((250, 262), (318, 334), (392, 380), (430, 444)):                                # folds in the drape
+        d.line([P(x0_, Y_LM + 4, sf), P(x1_, Y_LM + 30, sf)], fill=DEEP, width=3 * SS)
 
 
 # Drawing order = what stands in front of what, seen from the camera on the left:
