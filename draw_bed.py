@@ -162,7 +162,7 @@ def lean_pillow(cx, by, w, h, lean, base, light, dark):
     ear = 0.13 * w
     pts = edge(tl + (-ear, -ear * 0.6), tr + (ear, -ear * 0.6), h * 0.07) + edge(tr + (ear, -ear * 0.6), br + (ear * 0.7, ear * 0.4), w * 0.05)
     pts += edge(br + (ear * 0.7, ear * 0.4), bl + (-ear * 0.7, ear * 0.4), h * 0.05) + edge(bl + (-ear * 0.7, ear * 0.4), tl + (-ear, -ear * 0.6), w * 0.05)
-    d.polygon(pts, fill=base, outline=INK, width=2 * SS)
+    d.polygon(pts, fill=base)
     c = (tl + tr + bl + br) / 4
     d.polygon([tuple(tl + (w * .12, h * .14)), tuple(tr + (-w * .12, h * .14)), tuple(c + (w * .05, -h * .02)), tuple(c + (-w * .30, h * .05))], fill=light)
     d.polygon([tuple(bl + (w * .08, -h * .22)), tuple(br + (-w * .05, -h * .25)), tuple(br + (-w * .10, -h * .05)), tuple(bl + (w * .12, -h * .05))], fill=dark)
@@ -170,6 +170,7 @@ def lean_pillow(cx, by, w, h, lean, base, light, dark):
     d.ellipse(tuple(c + (-w * .36, -h * .38)) + tuple(c + (w * .30, h * .18)), fill=mid)                       # soft rounded middle
     d.ellipse(tuple(c + (-w * .24, -h * .30)) + tuple(c + (w * .12, h * .02)), fill=light)
     d.arc(tuple(c + (-w * .28, -h * .10)) + tuple(c + (w * .10, h * .22)), 200, 330, fill=dark, width=2 * SS)   # gentle dimple
+    d.line(pts + [pts[0]], fill=(66, 65, 74, 255), width=8 * SS, joint="curve")                             # grey outline
 
 
 def pillows():
@@ -263,7 +264,8 @@ def duvet_unmade():
                 [(346, -44, sb + .04), (368, -26, sb + .06), (344, -22, sb + .10)],
                 [(400, -34, sb + .03), (422, -18, sb + .08), (396, -14, sb + .10)]):
         poly(tri, LIT)
-    d.line([pt(*p) for p in [(468, 2, sf)] + hem + [(200, 6, sf)]], fill=GREY, width=9 * SS, joint="curve")  # the lower edge, outlined again
+    edge = [pt(*p) for p in shape]
+    d.line(edge + [edge[0]], fill=GREY, width=9 * SS, joint="curve")                       # outline all round
 
 
 # Drawing order = what stands in front of what, seen from the camera on the left:
