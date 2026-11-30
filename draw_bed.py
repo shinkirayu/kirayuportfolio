@@ -243,10 +243,8 @@ def duvet_unmade():
         if outline:
             d.line(q + [q[0]], fill=outline, width=width, joint="curve")
 
-    # thickness: the same hem again a little lower, as the duvet's underside, with its own outline
-    under = [(200, 6, sf), (212, 28, sf)] + hem[::-1] + [(468, 2, sf)] + [(x, y + 12, s) for x, y, s in [(468, 2, sf)] + hem] + [(200, 18, sf)]
-    poly(under, UNDER, INK, 8 * SS)
-    poly(shape, WHITE, INK, 4 * SS)
+    GREY = (66, 65, 74, 255)                               # outline: a deeper grey than the mattress, so the edge reads
+    poly(shape, WHITE, GREY, 5 * SS)
     # shaded front drape under the crest line
     crest = [(202, 2, S_LOW - 0.03), (250, -8, sf), (300, 4, sf), (350, -10, sf), (405, 6, sf), (466, -2, sf)]
     poly(crest + hem + [(200, 6, sf)], SHADE)
@@ -265,7 +263,7 @@ def duvet_unmade():
                 [(346, -44, sb + .04), (368, -26, sb + .06), (344, -22, sb + .10)],
                 [(400, -34, sb + .03), (422, -18, sb + .08), (396, -14, sb + .10)]):
         poly(tri, LIT)
-    d.line([pt(*p) for p in [(468, 2, sf)] + hem + [(200, 6, sf)]], fill=INK, width=7 * SS, joint="curve")  # the lower edge, outlined again
+    d.line([pt(*p) for p in [(468, 2, sf)] + hem + [(200, 6, sf)]], fill=GREY, width=9 * SS, joint="curve")  # the lower edge, outlined again
 
 
 # Drawing order = what stands in front of what, seen from the camera on the left:
