@@ -159,9 +159,9 @@ def lean_pillow(cx, by, w, h, lean, base, light, dark):
         mid = (a + b) / 2
         nrm = np.array([-(b - a)[1], (b - a)[0]]); nrm = nrm / np.linalg.norm(nrm)
         return [tuple(a + (b - a) * t + nrm * bulge * 4 * t * (1 - t)) for t in np.linspace(0, 1, n)]
-    ear = 0.09 * w
-    pts = edge(tl + (-ear, -ear * 0.5), tr + (ear, -ear * 0.6), -h * 0.16) + edge(tr + (ear, -ear * 0.6), br + (ear * 0.6, ear * 0.3), -w * 0.10)
-    pts += edge(br + (ear * 0.6, ear * 0.3), bl + (-ear * 0.6, ear * 0.3), -h * 0.08) + edge(bl + (-ear * 0.6, ear * 0.3), tl + (-ear, -ear * 0.5), -w * 0.10)
+    ear = 0.13 * w
+    pts = edge(tl + (-ear, -ear * 0.6), tr + (ear, -ear * 0.6), h * 0.07) + edge(tr + (ear, -ear * 0.6), br + (ear * 0.7, ear * 0.4), w * 0.05)
+    pts += edge(br + (ear * 0.7, ear * 0.4), bl + (-ear * 0.7, ear * 0.4), h * 0.05) + edge(bl + (-ear * 0.7, ear * 0.4), tl + (-ear, -ear * 0.6), w * 0.05)
     d.polygon(pts, fill=base, outline=INK, width=2 * SS)
     c = (tl + tr + bl + br) / 4
     d.polygon([tuple(tl + (w * .12, h * .14)), tuple(tr + (-w * .12, h * .14)), tuple(c + (w * .05, -h * .02)), tuple(c + (-w * .30, h * .05))], fill=light)
@@ -222,6 +222,25 @@ def duvet():
         d.ellipse((x - rr, y - rr, x + rr, y + rr), fill=col)
 
 
+def duvet_unmade():
+    """A white duvet thrown back as if just out of bed: spread over the lower bunk, a corner flipped back, draped over
+    the front edge, with soft wrinkles."""
+    WHITE, SHADE, DEEP, LIT = (232, 230, 224, 255), (198, 196, 192, 255), (168, 166, 164, 255), (248, 247, 243, 255)
+    sb, sf = S_BACK + 0.03, S_LOW + 0.005
+    top = [(X0 + 10, Y_LM - 6, sb), (300, Y_LM - 10, sb + 0.01), (395, Y_LM - 8, sb + 0.05), (430, Y_LM - 12, sb + 0.10),
+           (418, Y_LM - 6, S_LOW - 0.06), (440, Y_LM - 4, sf)]
+    near = [(440, Y_LM + 24, sf), (360, Y_LM + 30, sf), (270, Y_LM + 22, sf), (200, Y_LM + 28, sf), (X0 + 10, Y_LM + 18, sf)]
+    face(top + near, WHITE)                                                                    # spread, draping over the edge
+    face([(395, Y_LM - 8, sb + 0.05), (430, Y_LM - 12, sb + 0.10), (418, Y_LM - 6, S_LOW - 0.06),
+          (372, Y_LM - 14, sb + 0.13)], SHADE)                                                 # the corner flipped back
+    face([(372, Y_LM - 14, sb + 0.13), (418, Y_LM - 6, S_LOW - 0.06), (392, Y_LM - 18, sb + 0.17)], LIT)
+    d.line([P(X0 + 10, Y_LM, sf), P(440, Y_LM + 2, sf)], fill=SHADE, width=4 * SS)            # the front fold over the edge
+    for x0_, x1_, y_, sk in ((210, 300, Y_LM - 8, sb + 0.09), (250, 360, Y_LM - 6, sb + 0.16), (230, 290, Y_LM + 12, sf),
+                             (310, 380, Y_LM + 16, sf)):                                     # wrinkles
+        d.line([P(x0_, y_, sk), P((x0_ + x1_) / 2, y_ + 3, sk), P(x1_, y_ - 1, sk)], fill=DEEP, width=3 * SS, joint="curve")
+        d.line([P(x0_ + 4, y_ - 3, sk), P((x0_ + x1_) / 2, y_, sk)], fill=LIT, width=3 * SS)
+
+
 # Drawing order = what stands in front of what, seen from the camera on the left:
 back_post(X1)                                   # right end, against the right wall: behind both mattresses
 footboard(X1)
@@ -229,6 +248,7 @@ mattress(Y_LM, Y_LMB, S_LOW, Y_LR)
 mattress(Y_TM, Y_TMB, S_TOP, Y_TR)
 end_frame(X1)                                   # right end's loop, middle tube and rungs
 pillows()
+duvet_unmade()
 rail = [(300, Y_TMB)] + [(300 + 12 * (1 - np.cos(a * np.pi / 2)), -62 + 12 * (1 - np.sin(a * np.pi / 2))) for a in np.linspace(0, 1, 6)]
 rail += [(530 - 12 * (1 - np.sin(a * np.pi / 2)), -62 + 12 * (1 - np.cos(a * np.pi / 2))) for a in np.linspace(0, 1, 6)] + [(530, Y_TMB)]
 tube([(x, y, S_TOP) for x, y in rail], TUBE * 0.75)   # guard rail: one tube with rounded corners
