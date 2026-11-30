@@ -260,12 +260,13 @@ def night(source, mode):
                      {"open": 0.45, "striped": 0.3, "lit": 0.3, "closed": 0.1, "veil": 0.1}[mode])
               + moon * np.array([0.10, 0.20, 0.36]))
     soft = 0.45 if mode in ("closed", "veil") else 1
-    source = source * (1 - 0.55 * UNDER) if source is img else source
-    shaded = source * (1 - SHADOW * SHADOW_NIGHT * soft * (1 - SHADE_TINT)) if source is img else source
+    room = source is img                                  # the furnished room (not the empty blind layer)
+    source = source * (1 - 0.55 * UNDER) if room else source
+    shaded = source * (1 - SHADOW * SHADOW_NIGHT * soft * (1 - SHADE_TINT)) if room else source
     c = shaded * light
     glow = np.zeros_like(c)
     screen_light = 0
-    if source is img and lit.sum() > 20:                                        # screens and PC lights
+    if room and lit.sum() > 20:                                                 # screens and PC lights
         cy, cx = (np.array([Y, X]) * lit[..., 0]).sum((1, 2)) / lit.sum()
         screen_light = (point(cx * 2, cy * 2, 520, (0.45, 0.38, 1.0), 0.9)
                         + point(cx * 2 + 90, cy * 2 - 20, 300, (0.9, 0.25, 1.0), 0.6))
