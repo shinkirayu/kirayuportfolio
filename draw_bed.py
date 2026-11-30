@@ -275,10 +275,12 @@ mattress(Y_TM, Y_TMB, S_TOP, Y_TR)
 end_frame(X1)                                   # right end's loop, middle tube and rungs
 pillows()
 duvet_unmade()
-rail = [(300, Y_TMB)] + [(300 + 12 * (1 - np.cos(a * np.pi / 2)), -62 + 12 * (1 - np.sin(a * np.pi / 2))) for a in np.linspace(0, 1, 6)]
-rail += [(530 - 12 * (1 - np.sin(a * np.pi / 2)), -62 + 12 * (1 - np.cos(a * np.pi / 2))) for a in np.linspace(0, 1, 6)] + [(530, Y_TMB)]
-tube([(x, y, S_TOP) for x, y in rail], TUBE * 0.75)   # guard rail: one tube with rounded corners
-tube([(300, -44, S_TOP), (530, -44, S_TOP)], TUBE * 0.65)   # and a second bar inside it
+G0, G1, G_TOP, G_MID, R = 265, 478, -68, -41, 12   # guard rail: stops short of the far end, so the bars never overlap
+G_FOOT = Y_TR - 7                                  # its posts run down into the black support bar
+rail = [(G0, G_FOOT)] + [(G0 + R * (1 - np.cos(a * np.pi / 2)), G_TOP + R * (1 - np.sin(a * np.pi / 2))) for a in np.linspace(0, 1, 6)]
+rail += [(G1 - R * (1 - np.sin(a * np.pi / 2)), G_TOP + R * (1 - np.cos(a * np.pi / 2))) for a in np.linspace(0, 1, 6)] + [(G1, G_FOOT)]
+tube([(x, y, S_TOP) for x, y in rail], TUBE * 0.75)        # one tube with rounded corners
+tube([(G0, G_MID, S_TOP), (G1, G_MID, S_TOP)], TUBE * 0.65)   # and the middle bar, with a clear gap
 back_post(X0)                                   # the left end is nearest the camera: all of it in front
 footboard(X0)
 end_frame(X0)
