@@ -67,6 +67,11 @@ def floor_shadow(masks, lamp_x=None):
                 wall = np.maximum(wall, shift(m, (9, dx), order=1))
     wall = wall * (~floor)
     shade = gaussian_filter(np.clip(on_floor, 0, 1) * floor, 4) * 0.8 + gaussian_filter(wall, 6) * 0.3   # soft, like real shadows
+    bed = masks.get("bed")
+    if bed is not None and (bed > 0.5).any():          # under the bed: the floor is in full shadow
+        ys, xs = np.nonzero(bed > 0.5)
+        under = floor & (X >= xs.min()) & (X <= xs.max()) & (Y <= ys.max() + 2)
+        shade = np.maximum(shade, gaussian_filter(under.astype(float), 2.5))
     return np.clip(shade, 0, 1) * (1 - np.clip(everything, 0, 1))
 
 

@@ -255,7 +255,7 @@ def night(source, mode):
     light = (np.array([0.30, 0.38, 0.56]) * dim
              + point(160, 290, 620, (0.45, 0.50, 1.0),
                      {"open": 0.45, "striped": 0.3, "lit": 0.3, "closed": 0.1, "veil": 0.1}[mode])
-             + point(1760, 520, 760, (1.0, 0.66, 0.38), 1.15) + moon * np.array([0.10, 0.20, 0.36]))
+              + moon * np.array([0.10, 0.20, 0.36]))
     soft = 0.45 if mode in ("closed", "veil") else 1
     shaded = source * (1 - SHADOW * SHADOW_NIGHT * soft * (1 - SHADE_TINT)) if source is img else source
     c = shaded * light
