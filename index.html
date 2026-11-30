@@ -28,7 +28,7 @@
   #help { position: absolute; left: 12px; bottom: 12px; margin: 0; font: 12px monospace; color: #f1e6d2; background: #14101c99;
           padding: 5px 8px; pointer-events: none; }
   /* invisible grab area over the blind's pull chain and handle */
-  #cord { position: absolute; left: 15%; top: 20%; width: 4.6%; height: 24%; cursor: grab; touch-action: none; }
+  #cord { position: absolute; left: 15%; top: 20%; width: 4.6%; height: 26%; cursor: grab; touch-action: none; }
   #cord.dragging { cursor: grabbing; }
   #cord:focus, #cord:focus-visible { outline: none; }       /* keyboard focus brightens the handle instead */
 </style>
@@ -309,20 +309,29 @@
   let dragging = false, dragY = 0, dragStartHand = 0;
   const motes = Array.from({ length: 70 }, () => ({ u: Math.random(), v: Math.random(), s: Math.random() }));
 
-  function drawCord(t) {                                    // bead-chain loop: fixed length, beads roll along it
+  // the chain hangs down behind the computer: furniture pixels are cut out of it before it is drawn
+  const chain = Object.assign(document.createElement("canvas"), { width: W, height: H });
+  const front = Object.assign(document.createElement("canvas"), { width: W, height: H });
+  { const f = front.getContext("2d"); f.fillStyle = "#000"; for (const [y, x0, x1] of HOVER.computer.runs) f.fillRect(x0, y, x1 - x0, 1); }
+  function drawCord(t) {                                    // bead-chain loop: beads roll along it, the loop gives a little
     if (!dragging && tug >= 0) hand = handAtRelease * Math.exp(-(t - tug) * 7);
     const sway = dragging || tug < 0 ? 0 : Math.sin((t - tug) * 9) * Math.exp(-(t - tug) * 2.5);
-    const top = 96, bottom = 196;                            // on the room's 2-px grid
+    const give = Math.round(Math.max(-3, Math.min(5, hand / 4))) * 2;         // a bit of pull, on the 2-px grid
+    const top = 96, bottom = 258 + give;
     const roll = Math.round(wind * 20) * 2;                  // beads move a whole grid step at a time
     const bead = night > 0.5 ? "#55597a" : "#c7b3a6", link = night > 0.5 ? "#3a3d55" : "#a58f84";
+    const c = chain.getContext("2d");
+    c.globalCompositeOperation = "source-over"; c.clearRect(0, 0, W, H);
     for (const [k, x] of [[1, 140], [-1, 144]]) {            // the two strands roll opposite ways
       const sx = x + Math.round(sway) * 2;
-      g.fillStyle = link; g.fillRect(sx, top, 1, bottom - top);
+      c.fillStyle = link; c.fillRect(sx, top, 1, bottom - top);
       for (let y = top; y < bottom; y += 2) {
-        if ((((y - top + roll * k) % 4) + 4) % 4 === 0) { g.fillStyle = bead; g.fillRect(sx - 0.5 | 0, y, 2, 2); }
+        if ((((y - top + roll * k) % 4) + 4) % 4 === 0) { c.fillStyle = bead; c.fillRect(sx - 0.5 | 0, y, 2, 2); }
       }
     }
-    g.fillStyle = bead; g.fillRect(140 + Math.round(sway) * 2, bottom, 6, 2);   // the loop at the bottom
+    c.fillStyle = bead; c.fillRect(140 + Math.round(sway) * 2, bottom, 6, 2);   // the loop at the bottom
+    c.globalCompositeOperation = "destination-out"; c.drawImage(front, 0, 0);
+    g.drawImage(chain, 0, 0);
   }
 
   function frame(ms) {
