@@ -223,35 +223,49 @@ def duvet():
 
 
 def duvet_unmade():
-    """A big, messy white duvet just kicked off: one connected piece over most of the lower bunk (the left end stays
-    bare), a rumpled lumpy edge, a big corner flipped back, a twisted roll, and a draped front with uneven folds."""
-    WHITE, SHADE, DEEP, LIT = (234, 232, 227, 255), (204, 202, 198, 255), (178, 176, 174, 255), (250, 249, 246, 255)
+    """A thick, crumpled white duvet just kicked off: one connected piece (the left end of the mattress stays bare),
+    heaped into ridges and creases, with a dark outline and a shaded underside along its lower edge for thickness."""
+    WHITE, SHADE, DEEP, LIT, UNDER = ((234, 232, 227, 255), (200, 198, 194, 255), (164, 162, 162, 255),
+                                      (250, 249, 246, 255), (122, 118, 126, 255))
     sb, sf = S_BACK + 0.04, S_LOW + 0.006
-    xl, xr = 215, 455
-    rng = np.random.default_rng(3)
-    t = np.linspace(0, 1, 22)
-    back = [(xl + (xr - xl) * u, Y_LM - 18 - 9 * abs(np.sin(u * np.pi * 4.3 + 0.6)) - rng.uniform(0, 3), sb + 0.02 * np.sin(u * 7)) for u in t]
-    right = [(xr + 10, Y_LM - 14, sb + 0.12), (xr - 4, Y_LM - 4, S_LOW - 0.05), (xr + 8, Y_LM + 2, sf)]
-    front = [(xr + 4, Y_LM + 34, sf), (xr - 40, Y_LM + 28, sf), (xr - 85, Y_LM + 40, sf), (xl + 95, Y_LM + 30, sf),
-             (xl + 45, Y_LM + 38, sf), (xl + 6, Y_LM + 24, sf)]
-    left = [(xl - 10, Y_LM - 4, sf), (xl - 14, Y_LM - 14, S_LOW - 0.08), (xl - 4, Y_LM - 20, sb + 0.06)]
-    face(back + right + front + left, WHITE)                                                         # one connected body
-    face([(xl - 8, Y_LM, sf), (xr + 6, Y_LM + 2, sf)] + front, SHADE)                                # front drape in shade
-    face([(xr - 60, Y_LM - 22, sb + 0.03), (xr + 10, Y_LM - 14, sb + 0.12), (xr - 20, Y_LM - 30, sb + 0.20),
-          (xr - 70, Y_LM - 28, sb + 0.12)], LIT)                                                     # big flipped-back corner
-    d.line([P(xr - 60, Y_LM - 22, sb + 0.03), P(xr - 70, Y_LM - 28, sb + 0.12)], fill=DEEP, width=3 * SS)
-    # a twisted roll running diagonally across, where it was kicked back
-    roll = [(xl + 20, Y_LM - 10, S_LOW - 0.04), (xl + 80, Y_LM - 16, sb + 0.14), (xl + 150, Y_LM - 14, sb + 0.10),
-            (xr - 80, Y_LM - 20, sb + 0.08)]
-    d.line([P(*p) for p in roll], fill=DEEP, width=round(14 * SS), joint="curve")
-    d.line([P(x, y - 3, s) for x, y, s in roll], fill=LIT, width=round(8 * SS), joint="curve")
-    for X, sk, w in ((265, S_LOW - 0.04, 30), (340, sb + 0.05, 36), (395, S_LOW - 0.06, 28)):       # rumples
-        cx, cy = P(X, Y_LM - 10, sk)
-        rx, ry = w * sk * SS, 7 * sk * SS
-        d.ellipse((cx - rx, cy - ry, cx + rx, cy + ry), fill=LIT)
-        d.arc((cx - rx, cy - ry, cx + rx, cy + ry * 2), 20, 160, fill=DEEP, width=2 * SS)
-    for x0_, x1_ in ((250, 262), (318, 334), (392, 380), (430, 444)):                                # folds in the drape
-        d.line([P(x0_, Y_LM + 4, sf), P(x1_, Y_LM + 30, sf)], fill=DEEP, width=3 * SS)
+    # outline in room units: (X, Y, s). Back edge heaped up unevenly, front edge draping over the mattress side.
+    back = [(215, -4, sb + 0.05), (235, -26, sb), (262, -18, sb), (285, -40, sb + 0.02), (318, -24, sb), (345, -46, sb + 0.03),
+            (372, -28, sb), (398, -36, sb + 0.02), (428, -16, sb + 0.06), (462, -22, sb + 0.12)]
+    right = [(448, -6, S_LOW - 0.05), (468, 2, sf)]
+    hem = [(458, 30, sf), (428, 22, sf), (405, 40, sf), (370, 28, sf), (338, 44, sf), (300, 26, sf), (268, 38, sf),
+           (240, 20, sf), (212, 28, sf)]
+    shape = back + right + hem + [(200, 6, sf), (202, -4, S_LOW - 0.08)]
+    pt = lambda X, dy, s: P(X, Y_LM + dy, s)
+
+    def poly(points, fill, outline=None, width=0):
+        q = [pt(*p) for p in points]
+        d.polygon(q, fill=fill)
+        if outline:
+            d.line(q + [q[0]], fill=outline, width=width, joint="curve")
+
+    # thickness: the same hem again a little lower, as the duvet's underside, with its own outline
+    under = [(200, 6, sf), (212, 28, sf)] + hem[::-1] + [(468, 2, sf)] + [(x, y + 12, s) for x, y, s in [(468, 2, sf)] + hem] + [(200, 18, sf)]
+    poly(under, UNDER, INK, 8 * SS)
+    poly(shape, WHITE, INK, 4 * SS)
+    # shaded front drape under the crest line
+    crest = [(202, 2, S_LOW - 0.03), (250, -8, sf), (300, 4, sf), (350, -10, sf), (405, 6, sf), (466, -2, sf)]
+    poly(crest + hem + [(200, 6, sf)], SHADE)
+    # crumpled heaps: angular folds, each a dark crease with a bright ridge beside it
+    folds = [[(228, -20, sb + .03), (258, -4, sb + .12), (246, 8, S_LOW - .03)],
+             [(286, -36, sb + .04), (300, -14, sb + .08), (338, -6, sb + .15)],
+             [(346, -42, sb + .05), (332, -24, sb + .10), (368, -8, S_LOW - .06), (398, -4, S_LOW - .02)],
+             [(398, -32, sb + .04), (420, -18, sb + .12), (452, -14, sb + .15)],
+             [(262, -14, sb + .10), (296, -2, S_LOW - .07), (284, 14, sf)],
+             [(236, 2, sf), (250, 20, sf)], [(322, -2, sf), (342, 20, sf), (334, 34, sf)],
+             [(384, 0, sf), (372, 22, sf)], [(436, 0, sf), (448, 20, sf)]]
+    for f in folds:
+        d.line([pt(*p) for p in f], fill=DEEP, width=5 * SS, joint="curve")
+        d.line([pt(x + 7, y - 6, s) for x, y, s in f], fill=LIT, width=4 * SS, joint="curve")
+    for tri in ([(286, -38, sb + .03), (312, -22, sb + .05), (292, -18, sb + .09)],     # bright raised peaks
+                [(346, -44, sb + .04), (368, -26, sb + .06), (344, -22, sb + .10)],
+                [(400, -34, sb + .03), (422, -18, sb + .08), (396, -14, sb + .10)]):
+        poly(tri, LIT)
+    d.line([pt(*p) for p in [(468, 2, sf)] + hem + [(200, 6, sf)]], fill=INK, width=7 * SS, joint="curve")  # the lower edge, outlined again
 
 
 # Drawing order = what stands in front of what, seen from the camera on the left:
