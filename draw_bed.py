@@ -1,0 +1,107 @@
+"""Draws the bunk bed directly in the room's 3D camera, in pixel style (free) -> parts/bed.png, then compose.py + render.py.
+
+Same camera as make_desk.py: page = (913 + X*s, 410 + Y*s); floor Y = 272; back wall s = 1; ~212 units = 1 m.
+Proportions from the photos: thick round tubes, thick mattresses on flat steel side rails, a wide rounded loop over the
+top bunk at each end, and a C-shaped tube (down, across, down) to the deeper lower bunk with ladder rungs.
+"""
+import json
+import numpy as np
+from PIL import Image, ImageDraw
+
+SS = 3
+FLOOR = 272
+X0, X1 = 180, 600                        # bed ends (left end nearer the camera's side, right end by the right wall)
+S_BACK, S_TOP, S_LOW = 1.005, 1.10, 1.18  # back edge, front of the twin top bunk, front of the deeper full lower bunk
+TUBE = 14                                # tube thickness, room units
+Y_LOOP = -100                            # top of the loops
+Y_TM, Y_TMB = -58, -14                   # top mattress: top, bottom
+Y_TR = 0                                 # bottom of the top bunk's steel rail
+Y_C = 62                                 # height of the C-curve's horizontal run
+Y_LM, Y_LMB = 150, 205                   # lower mattress: top, bottom
+Y_LR = 220                               # bottom of the lower bunk's steel rail
+R_Y, R_S = 22, 0.022                     # corner radius (in height, in depth)
+
+INK, TUBE_C, TUBE_HI = (7, 6, 11, 255), (28, 27, 35, 255), (96, 94, 112, 255)
+RAIL_C, RAIL_HI = (22, 21, 28, 255), (58, 56, 70, 255)
+MAT_TOP, MAT_FRONT, MAT_SIDE, MAT_SEAM = (128, 128, 137, 255), (96, 96, 105, 255), (80, 80, 89, 255), (70, 70, 79, 255)
+
+im = Image.new("RGBA", (1672 * SS, 941 * SS))
+d = ImageDraw.Draw(im)
+
+
+def P(X, Y, s):
+    return ((913 + X * s) * SS, (410 + Y * s) * SS)
+
+
+def tube(points, w=TUBE):
+    """A round tube along 3D points: dark outline, body, and a highlight line along its upper-left side."""
+    pts = [P(*p) for p in points]
+    s = np.mean([p[2] for p in points])
+    d.line(pts, fill=INK, width=round((w + 4) * s * SS), joint="curve")
+    d.line(pts, fill=TUBE_C, width=round(w * s * SS), joint="curve")
+    off = w * s * SS * 0.22
+    d.line([(x - off, y - off) for x, y in pts], fill=TUBE_HI, width=max(SS, round(w * s * SS * 0.18)), joint="curve")
+
+
+def face(pts, fill, outline=INK):
+    q = [P(*p) for p in pts]
+    d.polygon(q, fill=fill)
+    d.line(q + [q[0]], fill=outline, width=SS * 2, joint="curve")
+
+
+def corner(y0, s0, y1, s1, n=7, first="y"):
+    """Quarter-circle from (y0, s0) to (y1, s1); `first` = which axis changes first."""
+    t = np.linspace(0, 1, n)
+    if first == "y":
+        return [(y0 + (y1 - y0) * np.sin(a * np.pi / 2), s0 + (s1 - s0) * (1 - np.cos(a * np.pi / 2))) for a in t]
+    return [(y0 + (y1 - y0) * (1 - np.cos(a * np.pi / 2)), s0 + (s1 - s0) * np.sin(a * np.pi / 2)) for a in t]
+
+
+def end_frame(X, rungs=True):
+    path = [(FLOOR, S_BACK), (Y_LOOP + R_Y, S_BACK)]
+    path += corner(Y_LOOP + R_Y, S_BACK, Y_LOOP, S_BACK + R_S)[1:]          # up and over: the loop
+    path += [(Y_LOOP, S_TOP - R_S)]
+    path += corner(Y_LOOP, S_TOP - R_S, Y_LOOP + R_Y, S_TOP, first="s")[1:]
+    path += [(Y_C - R_Y, S_TOP)]                                            # down past the top bunk
+    path += corner(Y_C - R_Y, S_TOP, Y_C, S_TOP + R_S, first="s")[1:]       # C-curve: out toward the viewer
+    path += [(Y_C, S_LOW - R_S)]
+    path += corner(Y_C, S_LOW - R_S, Y_C + R_Y, S_LOW)[1:]
+    path += [(FLOOR, S_LOW)]                                                # down to the floor
+    tube([(X, y, s) for y, s in path])
+    if rungs:
+        for y in (22, Y_C + 34, Y_C + 70):                                  # ladder rungs
+            front = S_TOP if y < Y_C else S_LOW
+            tube([(X, y, S_BACK + 0.004), (X, y, front - 0.004)], TUBE * 0.75)
+
+
+def mattress(ytop, ybot, s_front, rail_bottom):
+    x0, x1 = X0 + 4, X1 - 4
+    s0 = S_BACK + 0.008
+    face([(x0, ytop, s0), (x1, ytop, s0), (x1, ytop, s_front), (x0, ytop, s_front)], MAT_TOP)          # top
+    face([(x0, ytop, s0), (x0, ytop, s_front), (x0, ybot, s_front), (x0, ybot, s0)], MAT_SIDE)         # left side
+    face([(x0, ytop, s_front), (x1, ytop, s_front), (x1, ybot, s_front), (x0, ybot, s_front)], MAT_FRONT)  # front
+    d.line([P(x0, ytop + 6, s_front), P(x1, ytop + 6, s_front)], fill=MAT_SEAM, width=SS)              # piping seam
+    face([(X0, ybot, s_front), (X1, ybot, s_front), (X1, rail_bottom, s_front), (X0, rail_bottom, s_front)], RAIL_C)
+    d.line([P(X0, ybot + 2, s_front), P(X1, ybot + 2, s_front)], fill=RAIL_HI, width=SS)               # steel rail glint
+
+
+end_frame(X1)                                   # far end first: the mattresses stand in front of it
+mattress(Y_LM, Y_LMB, S_LOW, Y_LR)
+mattress(Y_TM, Y_TMB, S_TOP, Y_TR)
+tube([(300, Y_TMB, S_TOP), (300, -96, S_TOP)], TUBE * 0.7)                 # guard rail
+tube([(530, Y_TMB, S_TOP), (530, -96, S_TOP)], TUBE * 0.7)
+tube([(300, -96, S_TOP), (530, -96, S_TOP)], TUBE * 0.7)
+end_frame(X0)                                   # near end last
+
+small = im.resize((1672, 941), Image.LANCZOS)
+a = np.asarray(small).copy()
+a[..., 3] = np.where(a[..., 3] > 110, 255, 0)
+small = Image.fromarray(a, "RGBA")
+x0, y0, x1, y1 = small.getbbox()
+small.crop((x0, y0, x1, y1)).save("parts/bed.png")
+layout = json.load(open("layout.json", encoding="utf-8"))
+for p in layout["pieces"]:
+    if p["name"] == "bed":                      # keep its place in the drawing order
+        p.update(file="bed.png", x=x0, y=y0)
+json.dump(layout, open("layout.json", "w", encoding="utf-8"), indent=2)
+print(f"parts/bed.png {x1 - x0}x{y1 - y0} at {x0},{y0}")
