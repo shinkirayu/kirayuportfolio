@@ -68,9 +68,9 @@ r, g, b = img[..., 0], img[..., 1], img[..., 2]
 lit = (b > g + 0.13) & (b > 0.35) & (np.maximum(footprint("monitor_display"), footprint("pc")) > 0.5) & (footprint("chair") < 0.2)
 lit = (gaussian_filter(lit.astype(float), 0.6) * lit)[..., None]
 
-floor_quad = [(250, 690), (700, 690), (1330, 941), (520, 941)]
+floor_quad = [(500, 720), (860, 704), (1440, 941), (840, 941)]     # sun patch past the desk (page = /2)
 wall_quad = [(870, 250), (1065, 340), (1065, 640), (870, 560)]
-beam = poly([(60, 130), (268, 200), (1330, 941), (520, 941)], 22)[..., None]
+beam = poly([(60, 130), (268, 200), (1440, 941), (840, 941)], 22)[..., None]
 
 
 def finish(c, glow, tint_shadow, name):
@@ -335,3 +335,24 @@ for side, (lx, ly) in LAMPS.items():
     save(f"lamp_{side}", gaussian_filter(glow, (0.4, 0.4, 0)))
 print("wrote out/lamp_left.png out/lamp_right.png")
 
+
+# ---------------------------------------------------------------- hover areas for the page (mask per clickable thing)
+furniture("hover_computer", "desk", "monitor_display", "keyboard", "mouse", "desk_microphone", "mug", "bmo")
+furniture("hover_pc", "pc")
+print("wrote out/occ_hover_computer.png out/occ_hover_pc.png")
+
+# ---------------------------------------------------------------- hover areas as data (local files can't be read back by the page)
+hover = {}
+for name, pieces in (("computer", ("desk", "monitor_display", "keyboard", "mouse", "desk_microphone", "mug", "bmo")), ("pc", ("pc",))):
+    m = np.maximum.reduce([footprint(p) for p in pieces]) > 0.5
+    runs = []
+    for y in range(H):
+        xs = np.nonzero(m[y])[0]
+        if len(xs):
+            cut = np.nonzero(np.diff(xs) > 1)[0]
+            for a, b in zip(np.r_[0, cut + 1], np.r_[cut, len(xs) - 1]):
+                runs.append([int(y), int(xs[a]), int(xs[b]) + 1])
+    ys, xs = np.nonzero(m)
+    hover[name] = {"runs": runs, "label": [int((xs.min() + xs.max()) / 2), int(ys.min()) - 8]}
+open("out/hover.js", "w").write("const HOVER = " + _json.dumps(hover) + ";" + chr(10))
+print("wrote out/hover.js")
