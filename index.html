@@ -24,6 +24,15 @@
   #sw-left { top: 38.4%; }
   #sw-right { top: 41.4%; }
   main.pointing { cursor: pointer; }
+  /* close-up of the desk, opened by clicking the computer */
+  #closeup { position: absolute; inset: 0; z-index: 5; opacity: 0; pointer-events: none; transition: opacity .5s;
+             background: #07060b; }
+  #closeup.open { opacity: 1; pointer-events: auto; }
+  #closeup img { width: 100%; height: 100%; image-rendering: pixelated; display: block;
+                 transform: scale(1.06); transition: transform 1.2s cubic-bezier(.2,.7,.2,1); }
+  #closeup.open img { transform: scale(1); }
+  #closeup button { position: absolute; left: 12px; top: 12px; }
+  @media (prefers-reduced-motion: reduce) { #closeup, #closeup img { transition: none; } }
   #mood { position: absolute; right: 12px; bottom: 12px; }
   #help { position: absolute; left: 12px; bottom: 12px; margin: 0; font: 12px monospace; color: #f1e6d2; background: #14101c99;
           padding: 5px 8px; pointer-events: none; }
@@ -43,6 +52,10 @@
   <div id="lens"></div>
   <div id="grain"></div>
   <button id="mood" type="button">NIGHT</button>
+  <div id="closeup" role="dialog" aria-modal="true" aria-label="Close-up of the computer desk" aria-hidden="true">
+    <img src="sprites/desk_closeup.png" alt="Pixel art close-up of a black desk: curved ultrawide monitor with code and a small pixel room on screen, black keyboard, pink mouse, white mug, microphone and a PC with pink fans, in front of a zebra blind">
+    <button type="button" id="closeup-back">BACK</button>
+  </div>
   <p id="help">Move your cursor to look around</p>
 </main>
 <script src="out/blind.js"></script>
@@ -204,9 +217,15 @@
   }
 
   // ---- hover: things you can click get a white outline and a label, like in Until Then ----------------------------
+  const closeup = document.querySelector("#closeup"), back = document.querySelector("#closeup-back");
+  function openCloseup() { closeup.classList.add("open"); closeup.setAttribute("aria-hidden", "false"); back.focus(); }
+  function closeCloseup() { closeup.classList.remove("open"); closeup.setAttribute("aria-hidden", "true"); }
+  back.addEventListener("click", (e) => { e.stopPropagation(); closeCloseup(); });
+  closeup.addEventListener("click", closeCloseup);
+  addEventListener("keydown", (e) => { if (e.key === "Escape" && closeup.classList.contains("open")) closeCloseup(); });
   const SHOW_LABELS = false;                                  // labels hidden for now
   const targets = [
-    { name: "Computer", data: "computer", action: () => {} },  // desk + PC; future functions go in action
+    { name: "Computer", data: "computer", action: () => openCloseup() },  // desk + PC; future functions go in action
     { name: "Left light", rocker: [186, 194] },               // top half of the right-hand switch button
     { name: "Right light", rocker: [194, 202] },              // bottom half
   ];
