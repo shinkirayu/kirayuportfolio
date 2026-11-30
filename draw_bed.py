@@ -23,7 +23,7 @@ R_Y, R_S = 22, 0.022                     # corner radius (in height, in depth)
 
 INK, TUBE_C, TUBE_HI = (7, 6, 11, 255), (28, 27, 35, 255), (96, 94, 112, 255)
 RAIL_C, RAIL_HI = (22, 21, 28, 255), (58, 56, 70, 255)
-MAT_TOP, MAT_FRONT, MAT_SIDE, MAT_SEAM = (138, 143, 132, 255), (114, 119, 109, 255), (96, 101, 92, 255), (88, 93, 84, 255)
+MAT_TOP, MAT_FRONT, MAT_SIDE, MAT_SEAM = (142, 142, 148, 255), (118, 118, 124, 255), (98, 98, 105, 255), (90, 90, 97, 255)
 QUILT = (162, 167, 154, 255)                                   # the sheet's light wavy stitching
 
 im = Image.new("RGBA", (1672 * SS, 941 * SS))
@@ -151,6 +151,31 @@ def soft_box(x0, x1, y_bottom, height, s0, s1, top, front, side, outline=INK):
           (x1 - r, y_bottom, s1), (x0 + r, y_bottom, s1), (x0, y_bottom - r / 2, s1), (x0, yt + r, s1)], front, outline)
 
 
+def lean_pillow(cx, by, w, h, lean, base, light, dark):
+    """A plump pillow standing on the mattress, leaning back: bulging sides, pinched corner ears (supersampled px)."""
+    bl, br = np.array([cx - w / 2, by]), np.array([cx + w / 2, by])
+    tl, tr = np.array([cx - w / 2 + lean, by - h]), np.array([cx + w / 2 + lean, by - h])
+    def edge(a, b, bulge, n=10):
+        mid = (a + b) / 2
+        nrm = np.array([-(b - a)[1], (b - a)[0]]); nrm = nrm / np.linalg.norm(nrm)
+        return [tuple(a + (b - a) * t + nrm * bulge * 4 * t * (1 - t)) for t in np.linspace(0, 1, n)]
+    ear = 0.09 * w
+    pts = edge(tl + (-ear, -ear * 0.5), tr + (ear, -ear * 0.6), -h * 0.10) + edge(tr + (ear, -ear * 0.6), br + (ear * 0.6, ear * 0.3), -w * 0.06)
+    pts += edge(br + (ear * 0.6, ear * 0.3), bl + (-ear * 0.6, ear * 0.3), -h * 0.06) + edge(bl + (-ear * 0.6, ear * 0.3), tl + (-ear, -ear * 0.5), -w * 0.06)
+    d.polygon(pts, fill=base, outline=INK, width=2 * SS)
+    c = (tl + tr + bl + br) / 4
+    d.polygon([tuple(tl + (w * .12, h * .14)), tuple(tr + (-w * .12, h * .14)), tuple(c + (w * .05, -h * .02)), tuple(c + (-w * .30, h * .05))], fill=light)
+    d.polygon([tuple(bl + (w * .08, -h * .22)), tuple(br + (-w * .05, -h * .25)), tuple(br + (-w * .10, -h * .05)), tuple(bl + (w * .12, -h * .05))], fill=dark)
+    d.line([tuple(c + (-w * .2, -h * .05)), tuple(c + (w * .05, h * .08))], fill=dark, width=3 * SS)          # dimple crease
+
+
+def pillows():
+    """Three white pillows leaning back against the ladder end of the lower bunk, overlapping like in the reference."""
+    for x, sk, lean, h in ((470, S_BACK + 0.05, 10, 52), (520, S_BACK + 0.09, 12, 56), (560, S_BACK + 0.13, 8, 48)):
+        cx, by = P(x, Y_LM + 2, sk)
+        lean_pillow(cx, by, 62 * sk * SS, h * sk * SS, lean * SS, (222, 220, 216, 255), (244, 243, 240, 255), (184, 182, 182, 255))
+
+
 def puffy(cx, cy, w, h, base, light, dark, ears=0.35, bumps=0.0, seed=1):
     """A soft cushion outline: a rounded rectangle whose sides bulge and corners pinch out into ears, with a lit top,
     a shaded bottom and a crease. cx, cy, w, h in supersampled pixels."""
@@ -171,7 +196,7 @@ def puffy(cx, cy, w, h, base, light, dark, ears=0.35, bumps=0.0, seed=1):
     return pts
 
 
-def pillows():
+def pillows_flat():
     """Two soft white pillows at the ladder (right) end of the lower bunk, the back one leaning a little higher."""
     for x, h, sk, seed in ((505, 40, S_BACK + 0.06, 3), (520, 34, S_BACK + 0.17, 4)):
         cx, cy = P(x, Y_LM - h / 2 + 3, sk)
@@ -198,9 +223,7 @@ def duvet():
 back_post(X1)                                   # right end, against the right wall: behind both mattresses
 footboard(X1)
 mattress(Y_LM, Y_LMB, S_LOW, Y_LR)
-quilt(Y_LM, Y_LMB, S_LOW, top_visible=True)
 mattress(Y_TM, Y_TMB, S_TOP, Y_TR)
-quilt(Y_TM, Y_TMB, S_TOP, top_visible=False)
 end_frame(X1)                                   # right end's loop, middle tube and rungs
 duvet()                                         # on the lower bunk, in front of the far end
 pillows()
@@ -213,6 +236,22 @@ footboard(X0)
 end_frame(X0)
 
 small = im.resize((1672, 941), Image.LANCZOS)
+
+# ---- soft bedding from the room's original art: the mattress's soft folds and the three leaning pillows -----------
+orig = np.asarray(Image.open("room_orig.png").convert("RGB"), float)
+sm = np.asarray(small).astype(float)
+mat_px = (sm[..., 3] > 0) & (np.abs(sm[..., 0] - sm[..., 1]) < 8) & (sm[..., 2] - sm[..., 1] < 12) & (sm[..., :3].mean(-1) > 85) & (sm[..., 0] < 160)
+for (ya, yb), src in (((Y_TM - 2, Y_TR), (1080, 555, 1555, 598)), ((Y_LM - 40, Y_LR), (1080, 555, 1555, 640))):
+    x0r, y0r = P(X0, ya, S_BACK)[0] / SS, P(X0, ya, S_LOW)[1] / SS
+    x1r, y1r = P(X1, yb, S_LOW)[0] / SS, P(X1, yb, S_LOW)[1] / SS
+    x0r, y0r, x1r, y1r = int(x0r), int(min(y0r, P(X0, ya, S_BACK)[1] / SS)), int(x1r) + 1, int(y1r) + 1
+    tex = orig[src[1]:src[3], src[0]:src[2]].mean(-1)
+    tex = np.asarray(Image.fromarray(tex.astype(np.uint8)).resize((x1r - x0r, y1r - y0r), Image.BICUBIC), float)
+    shade = np.clip(tex / np.median(tex), 0.78, 1.2)                                # soft folds, relative to the average
+    box = mat_px[y0r:y1r, x0r:x1r]
+    sm[y0r:y1r, x0r:x1r, :3][box] *= shade[box][:, None]
+base = Image.fromarray(np.clip(sm, 0, 255).astype(np.uint8), "RGBA")
+small = base
 a = np.asarray(small).copy()
 a[..., 3] = np.where(a[..., 3] > 110, 255, 0)
 small = Image.fromarray(a, "RGBA")
