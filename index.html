@@ -16,7 +16,7 @@
                      75% { transform: translate(-9px, -17px); } 100% { transform: translate(0, 0); } }
   @media (prefers-reduced-motion: reduce) { #grain { animation: none; } }
   main { touch-action: none; }
-  canvas { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; filter: contrast(1.06) saturate(1.08); }
   button { font: bold 14px monospace; color: #f1e6d2; background: #14101cd0; border: 2px solid #f1e6d2;
            padding: 8px 12px; cursor: pointer; }
   /* invisible hit areas over the two halves of the wall switch */
@@ -236,28 +236,25 @@
   main.addEventListener("pointerleave", () => { hovered = null; main.classList.remove("pointing"); kick(); });
   main.addEventListener("click", () => { if (hovered && hovered.action) hovered.action(); });
 
-  // ---- light shafts: haze from the window to each ray on the floor and wall, like v1 ---------------------------------
+  // ---- one soft beam of light from the window to the sun patch on the floor, like v1 ---------------------------------
+  const beam = Object.assign(document.createElement("canvas"), { width: W, height: H });
   function drawShafts(t) {
     const open = rayWidth() / 0.5;
     if (open < 0.01) return;
-    const day = 1 - night, half = rayWidth();
-    g.save(); g.globalCompositeOperation = "lighter";
-    for (const [qi, map] of QUADS.entries()) {
-      for (let k = 0; k < 6; k++) {
-        const v0 = (k + 0.5 - half) / 6, v1 = (k + 0.5 + half) / 6;
-        // where this ray leaves the window (the window's right edge, top to bottom)
-        const wy0 = lerp(qi ? 100 : 150, qi ? 160 : 225, v0), wy1 = lerp(qi ? 100 : 150, qi ? 160 : 225, v1);
-        const a = map(0, v0), b = map(1, v0), c = map(1, v1), d = map(0, v1);
-        const flicker = 0.85 + 0.15 * Math.sin(t * 0.7 + k * 1.7);
-        const grad = g.createLinearGradient(136, (wy0 + wy1) / 2, (a[0] + c[0]) / 2, (a[1] + c[1]) / 2);
-        const col = day > 0.5 ? "255,214,150" : "150,180,255";
-        grad.addColorStop(0, `rgba(${col},${0.10 * open * flicker})`); grad.addColorStop(1, `rgba(${col},0)`);
-        g.fillStyle = grad;
-        g.beginPath();
-        for (const [px, py] of [[136, wy0], [136, wy1], d, c, b, a]) g.lineTo(px, py);
-        g.closePath(); g.fill();
-      }
-    }
+    const b = beam.getContext("2d");
+    b.clearRect(0, 0, W, H);
+    const grad = b.createLinearGradient(80, 150, 520, 440);
+    const col = night > 0.5 ? "150,180,255" : "255,205,140";
+    grad.addColorStop(0, `rgba(${col},0.9)`); grad.addColorStop(0.55, `rgba(${col},0.45)`); grad.addColorStop(1, `rgba(${col},0)`);
+    b.fillStyle = grad;
+    b.filter = "blur(14px)";
+    b.beginPath();
+    for (const [x, y] of [[30, 70], [135, 100], [430, 352], [720, 470], [420, 470], [30, 236]]) b.lineTo(x, y);
+    b.closePath(); b.fill();
+    g.save();
+    g.globalCompositeOperation = "screen";
+    g.globalAlpha = (night > 0.5 ? 0.10 : 0.17) * open * (0.92 + 0.08 * Math.sin(t * 0.6));
+    g.drawImage(beam, 0, 0);
     g.restore();
   }
 
@@ -358,9 +355,18 @@
     g.globalCompositeOperation = "soft-light";
     g.fillStyle = night > 0.5 ? `rgba(70,90,170,${0.35 * night})` : `rgba(255,170,90,${0.22 * (1 - night)})`;
     g.fillRect(0, 0, W, H); g.restore();
-    g.save();                                                 // soft bloom on the bright parts
-    g.globalCompositeOperation = "screen"; g.globalAlpha = 0.13; g.filter = "blur(5px) brightness(0.9) contrast(1.35)";
-    g.drawImage(g.canvas, 0, 0); g.restore();
+    g.save();                                                 // v1's filter: dreamy bloom on the bright parts
+    g.globalCompositeOperation = "screen"; g.globalAlpha = 0.22; g.filter = "blur(6px) brightness(0.95) contrast(1.4)";
+    g.drawImage(g.canvas, 0, 0);
+    g.globalAlpha = 0.12; g.filter = "blur(18px)"; g.drawImage(g.canvas, 0, 0); g.restore();
+    g.save();                                                 // tinted shadows: darks lean blue-violet
+    g.globalCompositeOperation = "lighten";
+    g.fillStyle = night > 0.5 ? "rgb(8,12,30)" : "rgb(22,16,34)"; g.fillRect(0, 0, W, H); g.restore();
+    g.save();                                                 // warm haze from the window side
+    g.globalCompositeOperation = "screen";
+    const haze = g.createRadialGradient(90, 160, 20, 90, 160, 520);
+    haze.addColorStop(0, night > 0.5 ? "rgba(60,80,140,.10)" : "rgba(255,190,120,.14)"); haze.addColorStop(1, "rgba(0,0,0,0)");
+    g.fillStyle = haze; g.fillRect(0, 0, W, H); g.restore();
     const panning = follow();
 
     for (const m of motes) {                                 // dust only floats in the rays
