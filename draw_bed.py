@@ -58,27 +58,47 @@ def corner(y0, s0, y1, s1, n=7, first="y"):
     return [(y0 + (y1 - y0) * (1 - np.cos(a * np.pi / 2)), s0 + (s1 - s0) * np.sin(a * np.pi / 2)) for a in t]
 
 
+S_MID = S_BACK + (S_TOP - S_BACK) * 0.5    # where the middle (ladder) tube drops from the top bunk
+
+
 def back_post(X):
-    """The end's back post, against the wall: the mattresses stand in front of it."""
+    """The end's back post, against the wall."""
     tube([(X, FLOOR, S_BACK), (X, Y_LOOP + R_Y, S_BACK)])
 
 
+def footboard(X):
+    """Low panel at the lower bunk, between the back post and the middle tube: two bars and short uprights."""
+    for y in (Y_LM - 4, Y_LMB + 4):
+        tube([(X, y, S_BACK), (X, y, S_LOW - 0.01)], TUBE * 0.7)
+    for k in (0.3, 0.6):
+        sk = S_BACK + (S_LOW - S_BACK) * k
+        tube([(X, Y_LM - 4, sk), (X, Y_LMB + 4, sk)], TUBE * 0.6)
+
+
 def end_frame(X):
-    """Loop over the top bunk, then the C-curve out to the deeper lower bunk and down to the floor, plus ladder rungs."""
-    path = [(Y_LOOP + R_Y, S_BACK)]
-    path += corner(Y_LOOP + R_Y, S_BACK, Y_LOOP, S_BACK + R_S)[1:]
-    path += [(Y_LOOP, S_TOP - R_S)]
-    path += corner(Y_LOOP, S_TOP - R_S, Y_LOOP + R_Y, S_TOP, first="s")[1:]
-    ya, yb = Y_TR + 6, Y_LM - 10                                         # the C-curve: one smooth bend outward
-    for a in np.linspace(0, 1, 16):
-        t = a * a * (3 - 2 * a)
-        path.append((ya + (yb - ya) * a, S_TOP + (S_LOW - S_TOP) * t))
-    path += [(FLOOR, S_LOW)]
-    tube([(X, y, s) for y, s in path])
-    for y in (62, 98, 134):                                  # ladder rungs
-        a = min(1, max(0, (y - (Y_TR + 6)) / (Y_LM - 10 - Y_TR - 6)))
-        front = S_TOP + (S_LOW - S_TOP) * a * a * (3 - 2 * a)
-        tube([(X, y, S_BACK + 0.004), (X, y, front - 0.004)], TUBE * 0.75)
+    """Loop over the top bunk with three uprights; the middle tube dropping from under the top bunk, curving out to
+    the lower bunk's front corner and down to the floor; ladder rungs between the back post and the middle tube."""
+    loop = [(Y_LOOP + R_Y, S_BACK)]
+    loop += corner(Y_LOOP + R_Y, S_BACK, Y_LOOP, S_BACK + R_S)[1:]
+    loop += [(Y_LOOP, S_TOP - R_S)]
+    loop += corner(Y_LOOP, S_TOP - R_S, Y_LOOP + R_Y, S_TOP, first="s")[1:]
+    loop += [(Y_TR + 8, S_TOP)]                                        # front leg stops under the top bunk, capped
+    tube([(X, y, s) for y, s in loop])
+    cx, cy = P(X, Y_TR + 8, S_TOP)
+    r = TUBE * S_TOP * SS * 0.55
+    d.ellipse((cx - r, cy - r * 0.5, cx + r, cy + r * 0.5), fill=TUBE_HI, outline=INK)
+    for k in (0.28, 0.52, 0.76):                                       # uprights inside the loop
+        sk = S_BACK + (S_TOP - S_BACK) * k
+        tube([(X, Y_LOOP + 3, sk), (X, Y_TM, sk)], TUBE * 0.6)
+    ya, yb = Y_LM - 60, Y_LM                                           # middle tube: straight, then the C-curve
+    mid = [(Y_TR, S_MID), (ya, S_MID)]
+    for t in np.linspace(0, 1, 16)[1:]:
+        e = t * t * (3 - 2 * t)
+        mid.append((ya + (yb - ya) * np.sin(t * np.pi / 2), S_MID + (S_LOW - S_MID) * e))
+    mid += [(FLOOR, S_LOW)]
+    tube([(X, y, s) for y, s in mid])
+    for y in (Y_TR + 30, Y_TR + 62, Y_TR + 94):                        # ladder rungs
+        tube([(X, y, S_BACK + 0.004), (X, y, S_MID - 0.004)], TUBE * 0.75)
 
 
 def mattress(ytop, ybot, s_front, rail_bottom):
@@ -104,15 +124,17 @@ def mattress(ytop, ybot, s_front, rail_bottom):
 
 
 # Drawing order = what stands in front of what, seen from the camera on the left:
-back_post(X1)                                   # right back post: behind both mattresses
+back_post(X1)                                   # right end, against the right wall: behind both mattresses
+footboard(X1)
 mattress(Y_LM, Y_LMB, S_LOW, Y_LR)
 mattress(Y_TM, Y_TMB, S_TOP, Y_TR)
-end_frame(X1)                                   # right end's loop, front tube and rungs
+end_frame(X1)                                   # right end's loop, middle tube and rungs
 for y in (-50, -38):                            # guard rail: two bars between two posts, like the photo
     tube([(300, y, S_TOP), (530, y, S_TOP)], TUBE * 0.7)
 for x in (300, 530):
     tube([(x, Y_TMB, S_TOP), (x, -50, S_TOP)], TUBE * 0.7)
 back_post(X0)                                   # the left end is nearest the camera: all of it in front
+footboard(X0)
 end_frame(X0)
 
 small = im.resize((1672, 941), Image.LANCZOS)
