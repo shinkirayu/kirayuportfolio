@@ -7,7 +7,11 @@ import pixelate
 bg = pixelate.background(Image.open("parts/background.png"))
 SWITCH = Image.open("parts/background.png").convert("RGB").crop((0, 360, 40, 416))
 sw = SWITCH.resize((10, 14), Image.BOX).quantize(6, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
-SWITCH = sw.convert("RGB").resize((40, 56), Image.NEAREST)   # the light switch: on the grid, 6 colours, crisp
+import numpy as np
+_a = np.asarray(sw.convert("RGB"), float)
+_wall = np.median(_a[[0, -1]].reshape(-1, 3), 0)
+_a = np.clip(_wall + (_a - _wall) * 1.9, 0, 255)                        # stronger contrast so the button reads
+SWITCH = Image.fromarray(_a.astype(np.uint8)).resize((40, 56), Image.NEAREST)   # the light switch: on the grid, crisp
 bg.paste(SWITCH, (0, 360))
 bg.save("parts/background_px.png")
 room = bg.convert("RGBA")

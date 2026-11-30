@@ -183,8 +183,8 @@
   const SHOW_LABELS = false;                                  // labels hidden for now
   const targets = [
     { name: "Computer", data: "computer", action: () => {} },  // desk + PC; future functions go in action
-    { name: "Left light", rocker: [186, 194] },               // top half of the switch button
-    { name: "Right light", rocker: [194, 202] },              // bottom half
+    { name: "Left light", rocker: [184, 194] },               // top half of the right-hand switch button
+    { name: "Right light", rocker: [194, 204] },              // bottom half
   ];
   for (const tg of targets) {
     if (!tg.data) continue;
@@ -200,7 +200,7 @@
   }
   for (const tg of targets.filter((t) => t.rocker)) {
     const [y0, y1] = tg.rocker;
-    tg.hit = (px, py) => px >= 0 && px < 18 && py >= (y0 === 186 ? 180 : 194) && py < (y0 === 186 ? 194 : 208);
+    tg.hit = (px, py) => px >= 0 && px < 18 && py >= (y0 === 184 ? 180 : 194) && py < (y0 === 184 ? 194 : 208);
     tg.label = [13, 172];
   }
   let hovered = null;
@@ -219,7 +219,7 @@
     else {                                                    // outline just the half of the button being pointed at
       const [y0, y1] = hovered.rocker;
       g.fillStyle = "#fff8e8";
-      g.fillRect(10, y0, 6, 1); g.fillRect(10, y1 - 1, 6, 1); g.fillRect(10, y0, 1, y1 - y0); g.fillRect(15, y0, 1, y1 - y0);
+      g.fillRect(8, y0, 10, 2); g.fillRect(8, y1 - 2, 10, 2); g.fillRect(8, y0, 2, y1 - y0); g.fillRect(16, y0, 2, y1 - y0);
     }
     g.restore();
     if (!SHOW_LABELS) return;
@@ -235,6 +235,31 @@
   main.addEventListener("pointermove", pick);
   main.addEventListener("pointerleave", () => { hovered = null; main.classList.remove("pointing"); kick(); });
   main.addEventListener("click", () => { if (hovered && hovered.action) hovered.action(); });
+
+  // ---- light shafts: haze from the window to each ray on the floor and wall, like v1 ---------------------------------
+  function drawShafts(t) {
+    const open = rayWidth() / 0.5;
+    if (open < 0.01) return;
+    const day = 1 - night, half = rayWidth();
+    g.save(); g.globalCompositeOperation = "lighter";
+    for (const [qi, map] of QUADS.entries()) {
+      for (let k = 0; k < 6; k++) {
+        const v0 = (k + 0.5 - half) / 6, v1 = (k + 0.5 + half) / 6;
+        // where this ray leaves the window (the window's right edge, top to bottom)
+        const wy0 = lerp(qi ? 100 : 150, qi ? 160 : 225, v0), wy1 = lerp(qi ? 100 : 150, qi ? 160 : 225, v1);
+        const a = map(0, v0), b = map(1, v0), c = map(1, v1), d = map(0, v1);
+        const flicker = 0.85 + 0.15 * Math.sin(t * 0.7 + k * 1.7);
+        const grad = g.createLinearGradient(136, (wy0 + wy1) / 2, (a[0] + c[0]) / 2, (a[1] + c[1]) / 2);
+        const col = day > 0.5 ? "255,214,150" : "150,180,255";
+        grad.addColorStop(0, `rgba(${col},${0.10 * open * flicker})`); grad.addColorStop(1, `rgba(${col},0)`);
+        g.fillStyle = grad;
+        g.beginPath();
+        for (const [px, py] of [[136, wy0], [136, wy1], d, c, b, a]) g.lineTo(px, py);
+        g.closePath(); g.fill();
+      }
+    }
+    g.restore();
+  }
 
   function drawLamps() {
     for (const l of lamps) {                                  // light first, added on top of the room
@@ -319,6 +344,7 @@
       const goal = l.on ? 1 : 0;
       if (Math.abs(goal - l.level) > 0.01) { l.level = lerp(l.level, goal, 0.25); switching = true; } else l.level = goal;
     }
+    drawShafts(t);
     drawLamps();
     drawHover(t);
 
@@ -328,6 +354,10 @@
       glow.addColorStop(0, `rgba(150,110,255,${f * 2})`); glow.addColorStop(1, "rgba(150,110,255,0)");
       g.save(); g.globalCompositeOperation = "screen"; g.fillStyle = glow; g.fillRect(0, 130, 200, 210); g.restore();
     }
+    g.save();                                                 // v1's grade: warm afternoon, cool night
+    g.globalCompositeOperation = "soft-light";
+    g.fillStyle = night > 0.5 ? `rgba(70,90,170,${0.35 * night})` : `rgba(255,170,90,${0.22 * (1 - night)})`;
+    g.fillRect(0, 0, W, H); g.restore();
     g.save();                                                 // soft bloom on the bright parts
     g.globalCompositeOperation = "screen"; g.globalAlpha = 0.13; g.filter = "blur(5px) brightness(0.9) contrast(1.35)";
     g.drawImage(g.canvas, 0, 0); g.restore();
@@ -353,7 +383,9 @@
   function follow() {
     const dx = aim.x - view.x, dy = aim.y - view.y, ease_ = reduced ? 1 : 0.08;
     view.x += dx * ease_; view.y += dy * ease_;
-    cam.style.transform = `translate(${view.x}%, ${view.y}%) scale(${ZOOM})`;
+    const now = performance.now() / 1000, breathe = reduced ? 0 : 1;            // slow handheld drift, like v1
+    const bx = Math.sin(now * 0.21) * 0.6 * breathe, by = Math.sin(now * 0.29 + 1) * 0.4 * breathe;
+    cam.style.transform = `translate(${view.x + bx}%, ${view.y + by}%) scale(${ZOOM + 0.01 * Math.sin(now * 0.17) * breathe})`;
     return Math.abs(dx) + Math.abs(dy) > 0.01;                // still gliding
   }
   function point(e) {                                         // cursor at the left edge shows the left side of the room
