@@ -83,9 +83,10 @@ def end_frame(X):
     loop += [(Y_LOOP, S_TOP - R_S)]
     loop += corner(Y_LOOP, S_TOP - R_S, Y_LOOP + R_Y, S_TOP, first="s")[1:]
     loop += [(Y_TR + 8, S_TOP)]                                        # front leg stops under the top bunk, capped
-    if X == X1:                                                        # far end: its back is hidden by the top mattress
-        loop = [p for p in loop if not (p[1] < S_TOP - 0.05 and p[0] > Y_TM - 36)]
     tube([(X, y, s) for y, s in loop])
+    for k in (0.28, 0.52, 0.76):                                       # the three uprights inside the loop, like the bed
+        sk = S_BACK + (S_TOP - S_BACK) * k
+        tube([(X, Y_LOOP + 3, sk), (X, Y_TM, sk)], TUBE * 0.6)
     cx, cy = P(X, Y_TR + 8, S_TOP)
     r = TUBE * S_TOP * SS * 0.55
     d.ellipse((cx - r, cy - r * 0.5, cx + r, cy + r * 0.5), fill=TUBE_HI, outline=INK)
@@ -105,7 +106,7 @@ def mattress(ytop, ybot, s_front, rail_bottom):
     x0, x1 = X0 + 4, X1 - 4
     s0 = S_BACK + 0.008
     r = 9                                                    # corner rounding, room units
-    lift = 34 if ytop < 0 else 0                             # the top bunk is drawn seen a little from above, like the art
+    lift = 0                                                 # true camera angle: the top bunk is above eye level
     face([(x0, ytop - lift, s0), (x1, ytop - lift, s0), (x1, ytop, s_front), (x0, ytop, s_front)], MAT_TOP)   # top
     face([(x0, ytop - lift, s0), (x0, ytop, s_front), (x0, ybot, s_front), (x0, ybot, s0)], MAT_SIDE)  # left side
     front = [(x0 + r, ytop, s_front), (x1 - r, ytop, s_front), (x1, ytop + r, s_front), (x1, ybot - r, s_front),
