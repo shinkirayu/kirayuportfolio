@@ -275,7 +275,7 @@ mattress(Y_TM, Y_TMB, S_TOP, Y_TR)
 end_frame(X1)                                   # right end's loop, middle tube and rungs
 pillows()
 duvet_unmade()
-G0, G1, G_TOP, G_MID, R = 265, 478, -68, -41, 12   # guard rail: stops short of the far end, so the bars never overlap
+G0, G1, G_TOP, G_MID, R = 265, 478, -68, (-68 + Y_TMB) // 2, 12   # guard rail: stops short of the far end, so the bars never overlap
 G_FOOT = Y_TR - 7                                  # its posts run down into the black support bar
 rail = [(G0, G_FOOT)] + [(G0 + R * (1 - np.cos(a * np.pi / 2)), G_TOP + R * (1 - np.sin(a * np.pi / 2))) for a in np.linspace(0, 1, 6)]
 rail += [(G1 - R * (1 - np.sin(a * np.pi / 2)), G_TOP + R * (1 - np.cos(a * np.pi / 2))) for a in np.linspace(0, 1, 6)] + [(G1, G_FOOT)]
