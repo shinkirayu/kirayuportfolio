@@ -321,7 +321,7 @@
   function stepRope() {
     let motion = 0;
     for (const p of rope.slice(1)) {                       // verlet: keep velocity, add gravity, a little air drag
-      const vx = (p.x - p.px) * 0.985, vy = (p.y - p.py) * 0.985;
+      const vx = (p.x - p.px) * 0.9, vy = (p.y - p.py) * 0.9;     // heavy damping: a gentle sway
       p.px = p.x; p.py = p.y; p.x += vx; p.y += vy + 0.35;
       motion += Math.abs(vx) + Math.abs(vy);
     }
@@ -479,6 +479,7 @@
   function pointerCanvas(e) {                                // pointer in canvas px; the chain can't reach past its length
     const r = document.querySelector("canvas").getBoundingClientRect();
     let x = (e.clientX - r.left) * W / r.width, y = (e.clientY - r.top) * H / r.height;
+    x = ANCHOR[0] + Math.max(-8, Math.min(8, x - ANCHOR[0]));   // mostly straight down, so pulling rolls the blind
     const dx = x - ANCHOR[0], dy = y - ANCHOR[1], d = Math.hypot(dx, dy), max = N * SEG;
     if (d > max) { x = ANCHOR[0] + dx / d * max; y = ANCHOR[1] + dy / d * max; }
     return [x, y];
