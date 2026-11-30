@@ -457,7 +457,7 @@
   cord.addEventListener("blur", () => { keyboard = false; kick(); });
   cord.addEventListener("pointerdown", (e) => {
     keyboard = false; e.preventDefault();                     // no focus box when using the mouse
-    dragging = true; dragY = e.clientY; dragStartHand = hand; grip = pointerCanvas(e);
+    dragging = true; dragY = e.clientY; dragStartHand = hand; grabFrom = pointerCanvas(e); grabEnd = [rope[N].x, rope[N].y]; grip = grabEnd.slice();
     cord.setPointerCapture(e.pointerId); cord.classList.add("dragging"); kick();
   });
   cord.addEventListener("pointermove", (e) => {
@@ -468,7 +468,8 @@
     // at the ends the chain locks: the handle only moves as far as the chain really moved
     hand = Math.min(40, Math.max(-25, hand + (goal - windGoal) * PX_PER_WIND));
     windGoal = goal;
-    grip = pointerCanvas(e);
+    const now = pointerCanvas(e);                              // the end moves by how far the hand moved,
+    grip = reach(grabEnd[0] + now[0] - grabFrom[0], grabEnd[1] + now[1] - grabFrom[1]);   // wherever the chain was grabbed
     describe(); kick();
   });
   const release = () => {
@@ -476,9 +477,12 @@
     dragging = false; cord.classList.remove("dragging");
     tug = performance.now() / 1000; handAtRelease = hand; grip = null; kick();
   };
-  function pointerCanvas(e) {                                // pointer in canvas px; the chain can't reach past its length
+  let grabFrom = null, grabEnd = null;
+  function pointerCanvas(e) {
     const r = document.querySelector("canvas").getBoundingClientRect();
-    let x = (e.clientX - r.left) * W / r.width, y = (e.clientY - r.top) * H / r.height;
+    return [(e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height];
+  }
+  function reach(x, y) {                                     // the chain can't reach past its length
     x = ANCHOR[0] + Math.max(-8, Math.min(8, x - ANCHOR[0]));   // mostly straight down, so pulling rolls the blind
     const dx = x - ANCHOR[0], dy = y - ANCHOR[1], d = Math.hypot(dx, dy), max = N * SEG;
     if (d > max) { x = ANCHOR[0] + dx / d * max; y = ANCHOR[1] + dy / d * max; }
