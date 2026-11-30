@@ -71,14 +71,33 @@ def floor_shadow(masks, lamp_x=None):
     return np.clip(shade, 0, 1) * (1 - np.clip(everything, 0, 1))
 
 
+UNDER_PIECES = ("bed", "desk", "chair", "rack")
+
+
 def under_bed(masks):
-    """The floor under the bed (between the wall and its front legs): in full shadow."""
-    bed = masks.get("bed")
-    if bed is None or not (bed > 0.5).any():
-        return np.zeros((H, W))
-    ys, xs = np.nonzero(bed > 0.5)
-    under = floor_area() & (X >= xs.min() + 4) & (X <= xs.max()) & (Y <= ys.max() + 1)
-    return gaussian_filter(under.astype(float), 2.5) * (1 - np.clip(bed, 0, 1))
+    """Ambient shade on the floor beneath each standing piece, only between its own legs: deepest at the back where
+    little light gets in, fading toward the front edge, soft at the sides. Scaled by the room's light in render.py."""
+    floor = floor_area()
+    out = np.zeros((H, W))
+    for name in UNDER_PIECES:
+        m = masks.get(name)
+        if m is None or not (m > 0.5).any():
+            continue
+        ys, xs = np.nonzero(m > 0.5)
+        base = ys.max()
+        top = 341.0
+        if name == "chair":                              # a round soft pool under the chair's base
+            legs = xs[ys > base - 10]
+            cx, rx = (legs.min() + legs.max()) / 2, (legs.max() - legs.min()) / 2 + 4
+            pool = np.clip(1 - ((X - cx) / rx) ** 2 - ((Y - (base - 4)) / 9) ** 2, 0, 1) ** 0.6
+            out = np.maximum(out, floor * pool * 0.8)
+            continue
+        lx, rx = (xs.min(), xs.max()) if name != "bed" else (xs[ys > base - 10].min(), xs[ys > base - 10].max())
+        t = np.clip((Y - top) / max(1.0, base - top), 0, 1)   # 0 at the wall, 1 at the front legs
+        depth = {"bed": 1.0, "desk": 0.8, "rack": 0.9}[name]
+        region = floor & (X >= lx) & (X <= rx) & (Y <= base + 2)
+        out = np.maximum(out, region * depth * (1 - 0.5 * t))
+    return gaussian_filter(out, 3) * (1 - np.clip(sum(masks.values()), 0, 1))
 
 
 def sun_on(masks, img, colour, order):

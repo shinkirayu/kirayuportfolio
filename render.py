@@ -232,7 +232,7 @@ def day(source, mode):
              + point(160, 290, 1000, (1.0, 0.72, 0.4),
                      {"open": 0.5, "striped": 0.38, "lit": 0.38, "closed": 0.12, "veil": 0.12}[mode]))
     if source is img:
-        source = source * (1 - 0.7 * UNDER)
+        source = source * (1 - 0.55 * UNDER)
     if source is img:                      # window shadows: crisp with the blind open, soft when it is shut
         source = source * (1 - SHADOW * SHADOW_DAY * (0.45 if mode in ("closed", "veil") else 1) * (1 - SHADE_TINT))
     c = source * light
@@ -260,7 +260,7 @@ def night(source, mode):
                      {"open": 0.45, "striped": 0.3, "lit": 0.3, "closed": 0.1, "veil": 0.1}[mode])
               + moon * np.array([0.10, 0.20, 0.36]))
     soft = 0.45 if mode in ("closed", "veil") else 1
-    source = source * (1 - 0.7 * UNDER) if source is img else source
+    source = source * (1 - 0.55 * UNDER) if source is img else source
     shaded = source * (1 - SHADOW * SHADOW_NIGHT * soft * (1 - SHADE_TINT)) if source is img else source
     c = shaded * light
     glow = np.zeros_like(c)
