@@ -13,7 +13,7 @@ from PIL import Image, ImageDraw
 FLOOR = 272
 X0, X1 = 180, 600                          # bed length along the back wall (near end close to the right wall)
 S_BACK, S_TOP, S_LOW = 1.005, 1.10, 1.18   # back edge, front of the twin top bunk, front of the deeper full lower bunk
-Y_LOOP, Y_TOP, Y_TOPB, Y_LOW, Y_LOWB = -80, -28, 2, 168, 205   # loop, top mattress top/bottom, lower mattress top/bottom
+Y_LOOP, Y_TOP, Y_TOPB, Y_LOW, Y_LOWB = -100, -58, -14, 150, 205   # loop, top mattress top/bottom, lower mattress top/bottom
 SS = 3
 BOX_PAD = 30
 MAGENTA = (255, 0, 255)
@@ -26,7 +26,7 @@ def P(X, Y, s):
 def draw(d):
     tube_c, mat, mat_side, mat_top = (25, 24, 30), (150, 150, 158), (110, 110, 118), (178, 178, 186)
 
-    def tube(points, w=7):
+    def tube(points, w=14):
         pts = [P(*p) for p in points]
         d.line(pts, fill=(0, 0, 0), width=(w + 3) * SS, joint="curve")
         d.line(pts, fill=tube_c, width=w * SS, joint="curve")
@@ -45,15 +45,15 @@ def draw(d):
         path += [(X, Y_TOPB + 10 + 80 * a, S_TOP + (S_LOW - S_TOP) * (1 - np.cos(a * np.pi)) / 2) for a in np.linspace(0, 1, 10)[1:]]
         path += [(X, FLOOR, S_LOW)]
         tube(path)
-        for y in (45, 85, 125):                                     # ladder rungs between the back post and the front tube
-            tube([(X, y, S_BACK), (X, y, S_TOP + (S_LOW - S_TOP) * min(1, max(0, (y - Y_TOPB - 10) / 80)))], 5)
+        for y in (30, 75, 120):                                     # ladder rungs between the back post and the front tube
+            tube([(X, y, S_BACK), (X, y, S_TOP + (S_LOW - S_TOP) * min(1, max(0, (y - Y_TOPB - 10) / 80)))], 10)
 
     end(X0)                                                           # far (left) end first
     box(X0 + 4, X1 - 4, Y_LOW, Y_LOWB, S_BACK + 0.01, S_LOW - 0.01)   # lower full mattress
-    tube([(X0, Y_LOWB, S_LOW), (X1, Y_LOWB, S_LOW)], 6)               # lower front rail
+    d.polygon([P(X0, Y_LOWB, S_LOW), P(X1, Y_LOWB, S_LOW), P(X1, Y_LOWB + 15, S_LOW), P(X0, Y_LOWB + 15, S_LOW)], fill=tube_c, outline=(0, 0, 0))   # lower steel rail
     box(X0 + 4, X1 - 4, Y_TOP, Y_TOPB, S_BACK + 0.01, S_TOP - 0.01)   # top twin mattress
-    tube([(X0, Y_TOPB + 6, S_TOP), (X1, Y_TOPB + 6, S_TOP)], 6)       # top front rail
-    tube([(300, Y_TOPB, S_TOP), (300, -62, S_TOP), (530, -62, S_TOP), (530, Y_TOPB, S_TOP)], 5)   # guard rail
+    d.polygon([P(X0, Y_TOPB, S_TOP), P(X1, Y_TOPB, S_TOP), P(X1, Y_TOPB + 14, S_TOP), P(X0, Y_TOPB + 14, S_TOP)], fill=tube_c, outline=(0, 0, 0))   # top steel rail
+    tube([(300, Y_TOP, S_TOP), (300, -96, S_TOP), (530, -96, S_TOP), (530, Y_TOP, S_TOP)], 10)   # guard rail
     end(X1)                                                           # near (right) end, against the right wall
 
 
@@ -96,7 +96,9 @@ def paint(photos):
               "rescale or flatten it; keep the depth (the mattress tops and the end frames recede toward the upper left). "
               "Images 2 and 3 are real photos of the bed: copy its look - round matte-black tubes with smooth bends, each end a "
               "rounded loop above the top mattress, then the tube curving out toward the viewer to the deeper lower bunk and down "
-              "to the floor; short ladder rungs at each end; a guard rail on the top bunk; plain grey mattresses. Style: match "
+              "to the floor; short ladder rungs at each end; a guard rail on the top bunk; thick padded mid-grey mattresses on flat "
+              "black steel side rails. The tubes are THICK like in the photos - keep the full tube thickness of the guide, do not "
+              "thin them. Style: match "
               "image 4 (a clothes rack from the same game): crisp pixel art, visible square pixels, hard dark outlines, flat 2-3 "
               "tone colour blocks, no blur. Everything else stays one flat solid pure magenta (#FF00FF): no wall, no floor, no "
               "shadow, no text.")
@@ -125,7 +127,7 @@ def cut():
     frame = (rgb.mean(-1) < 52) & (abs(r - g) < 14) & (abs(b - g) < 18)
     rgb[frame] *= np.array([28, 26, 32]) / np.array([37, 36, 40])     # the rack's black
     cloth = (im[..., 3] > 127) & ~frame
-    rgb[cloth] = rgb[cloth] * np.array([0.62, 0.62, 0.64])          # mattresses: the darker grey of the photos
+    rgb[cloth] = rgb[cloth] * np.array([0.8, 0.8, 0.82])            # mattresses: the mid grey of the photos
     im[..., :3] = rgb
     Image.fromarray(im.clip(0, 255).astype(np.uint8), "RGBA").save("parts/bed.png")
     print("bed finished")
