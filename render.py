@@ -106,6 +106,7 @@ MASKS = {n: footprint(n) for n in ORDER}
 SHADOW = sunlight.floor_shadow(MASKS)[..., None]    # already excludes the furniture itself
 SHADE_TINT = np.array([0.30, 0.24, 0.30])           # shadows are darker and a touch cooler
 SHADOW_DAY, SHADOW_NIGHT = 0.85, 0.6
+UNDER = sunlight.under_bed(MASKS)[..., None]      # under the bed: deep shade in every light
 
 
 sheer = (half("parts/sheer.png", "L") * bare)[..., None]          # see-through bands of the blind
@@ -230,6 +231,8 @@ def day(source, mode):
     light = (np.array([0.82, 0.74, 0.74]) * dim + sun * np.array([0.75, 0.52, 0.20])
              + point(160, 290, 1000, (1.0, 0.72, 0.4),
                      {"open": 0.5, "striped": 0.38, "lit": 0.38, "closed": 0.12, "veil": 0.12}[mode]))
+    if source is img:
+        source = source * (1 - 0.7 * UNDER)
     if source is img:                      # window shadows: crisp with the blind open, soft when it is shut
         source = source * (1 - SHADOW * SHADOW_DAY * (0.45 if mode in ("closed", "veil") else 1) * (1 - SHADE_TINT))
     c = source * light
@@ -257,6 +260,7 @@ def night(source, mode):
                      {"open": 0.45, "striped": 0.3, "lit": 0.3, "closed": 0.1, "veil": 0.1}[mode])
               + moon * np.array([0.10, 0.20, 0.36]))
     soft = 0.45 if mode in ("closed", "veil") else 1
+    source = source * (1 - 0.7 * UNDER) if source is img else source
     shaded = source * (1 - SHADOW * SHADOW_NIGHT * soft * (1 - SHADE_TINT)) if source is img else source
     c = shaded * light
     glow = np.zeros_like(c)
