@@ -45,18 +45,23 @@ def half(path, mode="RGB"):
 
 img = half("room.png")
 # Sky shows through the blind's sheer bands, except where a furniture piece stands in front.
-bare = np.abs(img - half("parts/background.png")).sum(-1) < 0.03
+bare = np.abs(img - half("parts/background_px.png")).sum(-1) < 0.03
 gaps = (half("parts/sheer.png", "L") * bare)[..., None]
 
 # Screens and PC lights: the bright blue/violet pixels of the desk piece (not covered by the chair). They follow it.
 import json
 
 
+import pixelate
+import sunlight
+
+
 def footprint(name):
     full = Image.new("RGBA", (W * 2, H * 2))
     for p in json.load(open("layout.json", encoding="utf-8"))["pieces"]:
         if p.get("name") == name and not p.get("hidden"):
-            full.paste(Image.open(f"parts/{p['file']}").convert("RGBA"), (p["x"], p["y"]))
+            art, gx, gy = pixelate.piece(Image.open(f"parts/{p['file']}").convert("RGBA"), p["x"], p["y"])
+            full.paste(art, (gx, gy))                                          # same grid position compose.py uses
     return np.asarray(full.resize((W, H), Image.BOX), float)[..., 3] / 255
 
 
@@ -68,9 +73,8 @@ r, g, b = img[..., 0], img[..., 1], img[..., 2]
 lit = (b > g + 0.13) & (b > 0.35) & (np.maximum(footprint("monitor_display"), footprint("pc")) > 0.5) & (footprint("chair") < 0.2)
 lit = (gaussian_filter(lit.astype(float), 0.6) * lit)[..., None]
 
-floor_quad = [(250, 690), (700, 690), (1330, 941), (520, 941)]
-wall_quad = [(870, 250), (1065, 340), (1065, 640), (870, 560)]
-beam = poly([(60, 130), (268, 200), (1330, 941), (520, 941)], 22)[..., None]
+floor_quad = [(500, 720), (860, 704), (1440, 941), (840, 941)]     # sun patch past the desk (page = /2)
+beam = poly([(60, 130), (268, 200), (1440, 941), (840, 941)], 22)[..., None]
 
 
 def finish(c, glow, tint_shadow, name):
@@ -96,7 +100,13 @@ MULLION = [(167, 150), (180, 155), (180, 450), (167, 451)]
 glass = (poly(FABRIC) * bare)[..., None]
 rail = (poly(RAIL) * bare)[..., None]
 window = np.maximum(poly(FABRIC), poly(RAIL))[..., None]
-empty = half("parts/background.png")
+empty = half("parts/background_px.png")
+ORDER = [p["name"] for p in json.load(open("layout.json", encoding="utf-8"))["pieces"] if not p.get("hidden")]
+MASKS = {n: footprint(n) for n in ORDER}
+SHADOW = sunlight.floor_shadow(MASKS)[..., None]    # already excludes the furniture itself
+SHADE_TINT = np.array([0.30, 0.24, 0.30])           # shadows are darker and a touch cooler
+SHADOW_DAY, SHADOW_NIGHT = 0.85, 0.6
+UNDER = sunlight.under_bed(MASKS)[..., None]      # under the bed: deep shade in every light
 
 
 sheer = (half("parts/sheer.png", "L") * bare)[..., None]          # see-through bands of the blind
@@ -105,9 +115,9 @@ sheer = (half("parts/sheer.png", "L") * bare)[..., None]          # see-through 
 def light_shape(mode):
     """Sun or moon patch on the floor and back wall: solid with the blind up, striped through the sheer bands, none closed."""
     if mode == "open":
-        return np.maximum(poly(floor_quad, 1.5), poly(wall_quad, 1.5) * 0.8)[..., None]
+        return poly(floor_quad, 1.5)[..., None]              # floor only: the rack blocks the light from the back wall
     if mode == "striped":
-        return np.maximum(stripes(floor_quad, 6), stripes(wall_quad, 6) * 0.8)[..., None]
+        return stripes(floor_quad, 6)[..., None]
     return np.zeros((H, W, 1))
 
 
@@ -203,7 +213,16 @@ def veil(c, outside, fabric, frame):
     return c * (1 - m) + (np.array(frame) * 0.78 + np.array(fabric) * 0.22) * m
 
 
-DAY_VIEW, NIGHT_VIEW = view(False), view(True)
+def on_grid(v):
+    """The outside view on the room's pixel grid (2 page pixels per art pixel), like everything else."""
+    h, w = v.shape[0] // 2 * 2, v.shape[1] // 2 * 2
+    small = v[:h, :w].reshape(h // 2, 2, w // 2, 2, 3).mean((1, 3))
+    out = v.copy()
+    out[:h, :w] = small.repeat(2, 0).repeat(2, 1)
+    return out
+
+
+DAY_VIEW, NIGHT_VIEW = on_grid(view(False)), on_grid(view(True))
 
 
 def day(source, mode):
@@ -212,6 +231,10 @@ def day(source, mode):
     light = (np.array([0.82, 0.74, 0.74]) * dim + sun * np.array([0.75, 0.52, 0.20])
              + point(160, 290, 1000, (1.0, 0.72, 0.4),
                      {"open": 0.5, "striped": 0.38, "lit": 0.38, "closed": 0.12, "veil": 0.12}[mode]))
+    if source is img:
+        source = source * (1 - 0.55 * UNDER)
+    if source is img:                      # window shadows: crisp with the blind open, soft when it is shut
+        source = source * (1 - SHADOW * SHADOW_DAY * (0.45 if mode in ("closed", "veil") else 1) * (1 - SHADE_TINT))
     c = source * light
     glow = sun * np.array([0.10, 0.06, 0.01])
     if mode == "open":
@@ -235,11 +258,15 @@ def night(source, mode):
     light = (np.array([0.30, 0.38, 0.56]) * dim
              + point(160, 290, 620, (0.45, 0.50, 1.0),
                      {"open": 0.45, "striped": 0.3, "lit": 0.3, "closed": 0.1, "veil": 0.1}[mode])
-             + point(1760, 520, 760, (1.0, 0.66, 0.38), 1.15) + moon * np.array([0.10, 0.20, 0.36]))
-    c = source * light
+              + moon * np.array([0.10, 0.20, 0.36]))
+    soft = 0.45 if mode in ("closed", "veil") else 1
+    room = source is img                                  # the furnished room (not the empty blind layer)
+    source = source * (1 - 0.55 * UNDER) if room else source
+    shaded = source * (1 - SHADOW * SHADOW_NIGHT * soft * (1 - SHADE_TINT)) if room else source
+    c = shaded * light
     glow = np.zeros_like(c)
     screen_light = 0
-    if source is img and lit.sum() > 20:                                        # screens and PC lights
+    if room and lit.sum() > 20:                                                 # screens and PC lights
         cy, cx = (np.array([Y, X]) * lit[..., 0]).sum((1, 2)) / lit.sum()
         screen_light = (point(cx * 2, cy * 2, 520, (0.45, 0.38, 1.0), 0.9)
                         + point(cx * 2 + 90, cy * 2 - 20, 300, (0.9, 0.25, 1.0), 0.6))
@@ -269,6 +296,10 @@ WINDOW_PAGE = [(50, 104), (270, 188), (276, 452), (276, 464), (50, 482), (38, 48
 front_area = (gaussian_filter(np.maximum(window[..., 0], poly(WINDOW_PAGE)), 1.0) > 0.01).astype(float)[..., None]
 
 colours = {}
+# sunlight / moonlight landing on the furniture (the page stripes it through the blind)
+save("day_sun", sunlight.sun_on(MASKS, img, (1.0, 0.66, 0.32), ORDER))
+save("night_sun", sunlight.sun_on(MASKS, img, (0.12, 0.17, 0.34), ORDER))
+
 for mood, scene in (("day", day), ("night", night)):
     dark = scene(img, "closed")
     save(f"{mood}_dark", dark)                                                       # blind blocking everything
@@ -332,6 +363,38 @@ for side, (lx, ly) in LAMPS.items():
     glow *= 1 - front_area * bare[..., None]                       # the window view is outside: lamps don't light it
     vig = np.clip((X / W - 0.5) ** 2 * 1.3 + (Y / H - 0.5) ** 2 * 1.6, 0, 1)
     glow *= (1 - 0.4 * vig)[..., None]
+    blocked = sunlight.floor_shadow(MASKS, lamp_x=lx)                      # furniture blocks this lamp's light
+    glow *= (1 - 0.8 * blocked)[..., None]
     save(f"lamp_{side}", gaussian_filter(glow, (0.4, 0.4, 0)))
 print("wrote out/lamp_left.png out/lamp_right.png")
 
+
+# ---------------------------------------------------------------- hover areas for the page (mask per clickable thing)
+furniture("hover_computer", "desk", "monitor_display", "keyboard", "mouse", "desk_microphone", "mug", "bmo")
+furniture("hover_pc", "pc")
+print("wrote out/occ_hover_computer.png out/occ_hover_pc.png")
+
+# ---------------------------------------------------------------- hover areas as data (local files can't be read back by the page)
+from scipy.ndimage import binary_fill_holes, binary_dilation
+
+
+def runs_of(m):
+    out = []
+    for y in range(H):
+        xs = np.nonzero(m[y])[0]
+        if len(xs):
+            cut = np.nonzero(np.diff(xs) > 1)[0]
+            for a, b in zip(np.r_[0, cut + 1], np.r_[cut, len(xs) - 1]):
+                out.append([int(y), int(xs[a]), int(xs[b]) + 1])
+    return out
+
+
+hover = {}
+chair = footprint("chair") > 0.5
+for name, pieces in (("computer", ("desk", "pc", "monitor_display", "keyboard", "mouse", "desk_microphone", "mug", "bmo")),):
+    m = binary_fill_holes(np.maximum.reduce([footprint(p) for p in pieces]) > 0.5)        # outer silhouette only
+    edge = binary_dilation(m, iterations=2) & ~m & ~chair                                 # 1 art-pixel line, behind the chair
+    ys, xs = np.nonzero(m)
+    hover[name] = {"runs": runs_of(m & ~chair), "edge": runs_of(edge), "label": [int((xs.min() + xs.max()) / 2), int(ys.min()) - 8]}
+open("out/hover.js", "w").write("const HOVER = " + _json.dumps(hover) + ";" + chr(10))
+print("wrote out/hover.js")
